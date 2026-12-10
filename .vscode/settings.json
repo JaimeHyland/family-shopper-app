@@ -19,4 +19,5 @@
       "Set-Clipboard": true,
       ".\\.venv\\Scripts\\python.exe": true
    },
+   "python.terminal.useEnvFile": true,
 }
