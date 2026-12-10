@@ -188,11 +188,25 @@ def aggregate_product_rows(items, family, viewer_id, remaining_by_product=None):
         row.unassigned_count = sum(group.unit_count for group in eligible)
         row.basket_count = sum(group.unit_count for group in row.basket_groups)
         row.bought_count = sum(group.unit_count for group in row.bought_groups)
+        row.units_to_buy = row.unassigned_count + row.basket_count
+        row.my_basket_count = sum(
+            group.unit_count for group in row.basket_groups
+            if group.put_in_basket_by_id == viewer_id
+        )
         row.cancelled_count = sum(
             group.unit_count for group in row.cancelled_groups
         )
-        row.bought_only = row.bought_count == row.unit_count
+        row.on_list_count = row.unit_count - row.cancelled_count
+        row.bought_only = (
+            row.on_list_count > 0
+            and row.bought_count == row.on_list_count
+        )
         row.all_cancelled = row.cancelled_count == row.unit_count
+        row.progress_state = (
+            'neutral' if row.all_cancelled else
+            'complete' if row.on_list_count and not row.unassigned_count else
+            'partial' if row.basket_count or row.bought_count else 'none'
+        )
         row.state = (
             'bought' if row.bought_only else
             'cancelled' if row.all_cancelled else
