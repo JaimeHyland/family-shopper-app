@@ -39,6 +39,36 @@ GENERIC_LOGIN_ERROR = "Invalid display name or password."
 FAMILY_LOGIN_SESSION_KEY = "family_login_slug"
 
 
+class FamilyLoginRateLimited(Exception):
+    pass
+
+
+def authenticate_family_member(request, family_slug, display_name, password):
+    rate_limit_key = f"{family_slug}:{display_name.lower()}"
+    if not ratelimit.consume(
+        request, action="family_login_failed", key=rate_limit_key,
+    ):
+        raise FamilyLoginRateLimited
+
+    membership = FamilyMembership.objects.filter(
+        family__slug=family_slug, display_name__iexact=display_name,
+    ).select_related("user").first()
+    if membership is not None:
+        user = authenticate(
+            request, username=membership.user.username, password=password,
+        )
+    else:
+        # Match the password-hashing cost for an unknown family-local name.
+        User().set_password(password)
+        user = None
+
+    if user is not None:
+        ratelimit.clear(
+            request, action="family_login_failed", key=rate_limit_key,
+        )
+    return user
+
+
 class FamilyLoginView(View):
     """
     GET shows this family's own login form; POST authenticates by
@@ -62,34 +92,15 @@ class FamilyLoginView(View):
                 "family": family, "form": form,
             })
 
-        display_name = form.cleaned_data["display_name"]
-        password = form.cleaned_data["password"]
-        rate_limit_key = f"{family.slug}:{display_name.lower()}"
-
-        if not ratelimit.consume(
-            request, action="family_login_failed", key=rate_limit_key,
-        ):
+        try:
+            user = authenticate_family_member(
+                request, family.slug, **form.cleaned_data,
+            )
+        except FamilyLoginRateLimited:
             form.add_error(None, GENERIC_LOGIN_ERROR)
             return render(request, "shopping_list/family_login.html", {
                 "family": family, "form": form,
             }, status=429)
-
-        membership = FamilyMembership.objects.filter(
-            family=family, display_name__iexact=display_name,
-        ).select_related("user").first()
-
-        if membership is not None:
-            user = authenticate(
-                request, username=membership.user.username,
-                password=password,
-            )
-        else:
-            # Mirrors Django's own ModelBackend mitigation for "no such
-            # username": hash the submitted password anyway, so a
-            # nonexistent display name in this family takes the same
-            # time to reject as a wrong password for a real member.
-            User().set_password(password)
-            user = None
 
         if user is None:
             form.add_error(None, GENERIC_LOGIN_ERROR)
@@ -97,9 +108,6 @@ class FamilyLoginView(View):
                 "family": family, "form": form,
             })
 
-        ratelimit.clear(
-            request, action="family_login_failed", key=rate_limit_key,
-        )
         login(request, user)
         request.session[FAMILY_LOGIN_SESSION_KEY] = family.slug
         return redirect("shopping_list", family_slug=family.slug)

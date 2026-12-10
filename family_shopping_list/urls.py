@@ -94,6 +94,8 @@ urlpatterns = [
     ),
     path('admin/', admin.site.urls),
     path('summernote/', include('django_summernote.urls')),
+
+    path("api/v1/", include("shopping_list.api.urls")),
 ]
 
 if settings.DEBUG:
