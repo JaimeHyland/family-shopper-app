@@ -37,8 +37,7 @@
 
     <!-- Favicons -->
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'images/favicons/apple-touch-icon.png' %}">
-    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'images/favicons/favicon-32x32.png' %}">
-    <link rel="icon" type="image/png" sizes="16x16" href="{% static 'images/favicons/favicon-16x16.png' %}">
+    <link rel="icon" type="image/x-icon" href="{% static 'images/favicons/favicon.ico' %}">
     <link rel="manifest" href="{% static 'images/favicons/site.webmanifest' %}">
 
 </head>
@@ -424,6 +423,7 @@ function syncGroupHeadingVisibility() {
 
 // Both visibility filters operate on the consolidated product rows.
 document.addEventListener('DOMContentLoaded', function() {
+    initializeRowDetails(document);
     const boughtToggle = document.getElementById('bought-toggle');
     if (boughtToggle) {
         boughtToggle.addEventListener('change', toggleBoughtVisibility);
@@ -438,6 +438,301 @@ document.addEventListener('DOMContentLoaded', function() {
 let rowRefreshRunning = false;
 let rowRefreshAgain = false;
 let pendingRowFocus = null;
+const ROW_DETAILS_IDLE_MS = 6000;
+const rowDetailsTimers = new Map();
+
+function rowDetailsProductId(details) {
+    const row = details.closest('li[data-product-id]');
+    return row && row.dataset.productId;
+}
+
+function rowDetailsHasFocusedControl(details) {
+    const active = document.activeElement;
+    let isInsideDetails = false;
+    if (active && typeof details.contains === 'function') {
+        isInsideDetails = details.contains(active);
+    } else if (active && active.closest) {
+        isInsideDetails = active.closest('details.row-details') === details;
+    }
+    if (!active || active === document.body || !active.matches
+        || !isInsideDetails || active.matches('.row-details-summary')) {
+        return false;
+    }
+    return active.matches(
+        'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])',
+    );
+}
+
+function getRowDetailsTimer(details) {
+    if (details.isConnected === false) {
+        return null;
+    }
+    const productId = rowDetailsProductId(details);
+    if (!productId) {
+        return null;
+    }
+    let state = rowDetailsTimers.get(productId);
+    if (!state) {
+        state = {
+            productId,
+            details,
+            remainingMs: ROW_DETAILS_IDLE_MS,
+            deadline: null,
+            timeoutId: null,
+            countdownTimeoutId: null,
+            paused: false,
+        };
+        rowDetailsTimers.set(productId, state);
+    } else {
+        state.details = details;
+    }
+    return state;
+}
+
+function clearRowDetailsTimeout(state, preserveRemaining) {
+    if (preserveRemaining && state.timeoutId !== null
+        && state.deadline !== null) {
+        state.remainingMs = Math.max(0, state.deadline - Date.now());
+    }
+    if (state.timeoutId !== null && typeof clearTimeout === 'function') {
+        clearTimeout(state.timeoutId);
+    }
+    state.timeoutId = null;
+    if (state.countdownTimeoutId !== null
+        && typeof clearTimeout === 'function') {
+        clearTimeout(state.countdownTimeoutId);
+    }
+    state.countdownTimeoutId = null;
+    state.deadline = null;
+}
+
+function updateRowDetailsCountdown(state, remainingMs) {
+    const details = state && state.details;
+    const countdown = details
+        && details.querySelector('.row-details-countdown');
+    if (!countdown) {
+        return;
+    }
+    if (!details.open) {
+        countdown.hidden = true;
+        return;
+    }
+    const seconds = Math.max(1, Math.ceil(Math.max(0, remainingMs) / 1000));
+    countdown.textContent = countdown.dataset.countdownLabel
+        .replace('{count}', String(seconds));
+    countdown.hidden = false;
+}
+
+function scheduleRowDetailsCountdown(state) {
+    if (!state || state.paused || !state.details || !state.details.open
+        || state.deadline === null || typeof setTimeout !== 'function') {
+        return;
+    }
+    const remainingMs = Math.max(0, state.deadline - Date.now());
+    updateRowDetailsCountdown(state, remainingMs);
+    if (remainingMs === 0) {
+        return;
+    }
+    state.countdownTimeoutId = setTimeout(function() {
+        state.countdownTimeoutId = null;
+        if (state.paused || !state.details || !state.details.open) {
+            return;
+        }
+        scheduleRowDetailsCountdown(state);
+    }, Math.min(1000, remainingMs));
+}
+
+function scheduleRowDetailsTimeout(state) {
+    if (!state || state.paused || !state.details || !state.details.open
+        || typeof setTimeout !== 'function') {
+        return;
+    }
+    clearRowDetailsTimeout(state, false);
+    const delay = Math.max(0, state.remainingMs);
+    state.deadline = Date.now() + delay;
+    state.timeoutId = setTimeout(function() {
+        state.timeoutId = null;
+        state.deadline = null;
+        state.remainingMs = 0;
+        if (state.details && state.details.open
+            && !rowDetailsHasFocusedControl(state.details)) {
+            state.details.open = false;
+        }
+        updateRowDetailsCountdown(state, 0);
+        clearRowDetailsTimeout(state, false);
+        rowDetailsTimers.delete(state.productId);
+    }, delay);
+    scheduleRowDetailsCountdown(state);
+}
+
+function stopRowDetailsTimer(details) {
+    if (details.isConnected === false) {
+        return;
+    }
+    const productId = rowDetailsProductId(details);
+    const state = productId && rowDetailsTimers.get(productId);
+    if (state) {
+        clearRowDetailsTimeout(state, false);
+        rowDetailsTimers.delete(productId);
+    }
+    updateRowDetailsCountdown({details}, 0);
+}
+
+function resetRowDetailsTimer(details) {
+    if (!details.open) {
+        return;
+    }
+    const state = getRowDetailsTimer(details);
+    if (!state) {
+        return;
+    }
+    clearRowDetailsTimeout(state, false);
+    state.remainingMs = ROW_DETAILS_IDLE_MS;
+    state.paused = rowDetailsHasFocusedControl(details);
+    updateRowDetailsCountdown(state, state.remainingMs);
+    scheduleRowDetailsTimeout(state);
+}
+
+function syncRowDetailsFocus(details) {
+    if (!details.open) {
+        return;
+    }
+    const state = getRowDetailsTimer(details);
+    if (!state) {
+        return;
+    }
+    if (rowDetailsHasFocusedControl(details)) {
+        if (!state.paused) {
+            clearRowDetailsTimeout(state, true);
+            state.paused = true;
+            updateRowDetailsCountdown(state, state.remainingMs);
+        }
+    } else if (state.paused) {
+        state.paused = false;
+        scheduleRowDetailsTimeout(state);
+    }
+}
+
+function initializeRowDetails(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') {
+        return;
+    }
+    for (const details of root.querySelectorAll('details.row-details')) {
+        if (details.dataset.rowDetailsInitialized) {
+            continue;
+        }
+        details.dataset.rowDetailsInitialized = 'true';
+        details.addEventListener('click', function(event) {
+            const summary = event.target.closest
+                && event.target.closest('.row-details-summary');
+            if (summary) {
+                if (typeof setTimeout === 'function') {
+                    setTimeout(function() {
+                        if (details.isConnected === false) {
+                            return;
+                        }
+                        if (details.open) {
+                            resetRowDetailsTimer(details);
+                        } else {
+                            stopRowDetailsTimer(details);
+                        }
+                    }, 0);
+                }
+            } else {
+                resetRowDetailsTimer(details);
+            }
+        });
+        for (const eventName of ['pointerdown', 'keydown', 'input', 'change']) {
+            details.addEventListener(eventName, function() {
+                resetRowDetailsTimer(details);
+            });
+        }
+        details.addEventListener('focusin', function() {
+            syncRowDetailsFocus(details);
+        });
+        details.addEventListener('focusout', function() {
+            if (typeof setTimeout === 'function') {
+                setTimeout(function() {
+                    syncRowDetailsFocus(details);
+                }, 0);
+            } else {
+                syncRowDetailsFocus(details);
+            }
+        });
+        if (details.open) {
+            resetRowDetailsTimer(details);
+        }
+    }
+}
+
+function snapshotOpenRowDetails(list, focusedDetails) {
+    const detailsElements = typeof list.querySelectorAll === 'function'
+        ? Array.from(list.querySelectorAll('details.row-details')) : [];
+    if (focusedDetails && focusedDetails.open
+        && !detailsElements.includes(focusedDetails)) {
+        detailsElements.push(focusedDetails);
+    }
+    const snapshots = [];
+    for (const details of detailsElements) {
+        if (!details.open) {
+            continue;
+        }
+        const state = getRowDetailsTimer(details);
+        if (!state) {
+            continue;
+        }
+        clearRowDetailsTimeout(state, true);
+        if (rowDetailsHasFocusedControl(details)) {
+            state.paused = true;
+        }
+        snapshots.push({
+            productId: state.productId,
+            state,
+            remainingMs: state.remainingMs,
+            paused: state.paused,
+        });
+    }
+    for (const [productId, state] of rowDetailsTimers) {
+        if (!state.details || !state.details.open) {
+            clearRowDetailsTimeout(state, false);
+            rowDetailsTimers.delete(productId);
+        }
+    }
+    return snapshots;
+}
+
+function restoreOpenRowDetails(list, snapshots) {
+    const restored = [];
+    for (const snapshot of snapshots) {
+        const row = list.querySelector(
+            `[data-product-id="${snapshot.productId}"]`,
+        );
+        const details = row && row.querySelector('.row-details');
+        if (!details) {
+            clearRowDetailsTimeout(snapshot.state, false);
+            rowDetailsTimers.delete(snapshot.productId);
+            continue;
+        }
+        details.open = true;
+        snapshot.state.details = details;
+        snapshot.state.remainingMs = snapshot.remainingMs;
+        snapshot.state.deadline = null;
+        snapshot.state.timeoutId = null;
+        snapshot.state.paused = snapshot.paused;
+        rowDetailsTimers.set(snapshot.productId, snapshot.state);
+        restored.push({details, state: snapshot.state});
+    }
+    return restored;
+}
+
+function resumeRestoredRowDetails(restored) {
+    for (const {details, state} of restored) {
+        state.paused = rowDetailsHasFocusedControl(details);
+        updateRowDetailsCountdown(state, state.remainingMs);
+        scheduleRowDetailsTimeout(state);
+    }
+}
+
 async function refreshShoppingListRows() {
     const list = document.getElementById('shopping_list');
     if (!list) {
@@ -471,12 +766,31 @@ async function refreshShoppingListRows() {
             const itemId = focusSource
                 ? focusSource.dataset.itemId || focusSource.value : null;
             const sourceRow = focusSource && focusSource.closest('li[data-product-id]');
+            const detailsSummary = focusSource && focusSource.matches
+                && focusSource.matches('.row-details-summary')
+                ? focusSource : null;
+            const detailsElement = focusSource
+                && focusSource.closest('details.row-details');
+            const detailsRow = detailsElement
+                && detailsElement.closest('li[data-product-id]');
+            const detailsProductId = detailsRow && detailsRow.dataset.productId;
+            const detailsWereOpen = detailsElement && detailsElement.open;
             const controlSelector = focusSource && focusSource.dataset.basketAction
                 ? `[data-basket-action="${focusSource.dataset.basketAction}"]` : null;
+            const openDetails = snapshotOpenRowDetails(list, detailsElement);
             list.innerHTML = data.rows_html;
+            initializeRowDetails(list);
+            const restoredDetails = restoreOpenRowDetails(list, openDetails);
             syncGroupHeadingVisibility();
             document.getElementById('bought-count').textContent = data.bought_count;
             document.getElementById('buy-my-basket-btn').disabled = !data.has_basket_items;
+            const refreshedDetailsRow = detailsProductId && list.querySelector(
+                `[data-product-id="${detailsProductId}"]`,
+            );
+            const refreshedDetails = refreshedDetailsRow
+                && refreshedDetailsRow.querySelector('.row-details');
+            const refreshedDetailsSummary = refreshedDetails
+                && refreshedDetails.querySelector('.row-details-summary');
             if (itemId) {
                 const row = list.querySelector(`[data-unit-ids~="${itemId}"]`)
                     || (sourceRow && list.querySelector(
@@ -484,12 +798,17 @@ async function refreshShoppingListRows() {
                     ));
                 const control = row && (
                     (controlSelector && row.querySelector(`${controlSelector}:not(:disabled)`))
+                    || (detailsWereOpen && refreshedDetailsSummary)
                     || row.querySelector('button:not(:disabled)')
                 );
                 if (control && !control.disabled) {
                     control.focus({preventScroll: true});
                 }
             }
+            if (detailsSummary && refreshedDetailsSummary) {
+                refreshedDetailsSummary.focus({preventScroll: true});
+            }
+            resumeRestoredRowDetails(restoredDetails);
             pendingRowFocus = null;
             if (data.show_completion_suggestion) {
                 showListCompleteModal();

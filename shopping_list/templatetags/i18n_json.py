@@ -24,13 +24,21 @@ SUPPORTED_LANGUAGES = tuple(code for code, _name in settings.LANGUAGES)
 FALLBACK_LANGUAGE = "en"
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=32)
+def _load_catalog_cached(path, modified_ns, file_size):
+    with Path(path).open(encoding="utf-8") as catalog_file:
+        return json.load(catalog_file)
+
+
 def _load_catalog(language_code):
     path = TRANSLATIONS_DIR / f"{language_code}.json"
-    if not path.exists():
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
         return {}
-    with path.open(encoding="utf-8") as catalog_file:
-        return json.load(catalog_file)
+    return _load_catalog_cached(
+        str(path), stat.st_mtime_ns, stat.st_size,
+    )
 
 
 def _active_language():

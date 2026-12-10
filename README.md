@@ -412,6 +412,57 @@ python manage.py test shopping_list.tests_seed_lists shopping_list.tests_registr
 node --test shopping_list/tests_seed_selection.js
 ```
 
+### Read-only shopping list API
+
+`GET /api/v1/families/<family_slug>/shopping-list/` uses the existing Django
+session cookie and returns JSON. Each current unit on the family's open list
+has its own `id`, `product_name`, `quantity_required`, `quantity_bought`, and
+`state` (`ordinary`, `in_basket`, `cancelled`, or `bought`). A family with no
+open list gets `200 {"items":[]}`; the request never creates a list.
+
+Signed-out callers receive JSON `403` (`detail`), because the endpoint uses
+DRF session authentication. Signed-in non-members and unknown family slugs
+receive JSON `404`. Accounts that must change their password receive JSON
+`403` with `code: "password_change_required"`. This endpoint does not provide
+login or accept writes.
+
+### Mobile session API
+
+These JSON endpoints use the same Django session as the website; no bearer
+tokens, family discovery, or password-change UI are provided.
+
+| Request | Successful response (`200`) |
+| --- | --- |
+| `GET /api/v1/auth/session/` | `{"authenticated":false,"password_change_required":false,"csrf_token":"..."}` (flags reflect the current session) |
+| `POST /api/v1/auth/login/` with `{"email":"member@example.com","password":"..."}` | Same shape, with `authenticated:true` and a fresh post-login CSRF token |
+| `POST /api/v1/auth/login/` with `{"family_slug":"...","display_name":"Jim","password":"..."}` | Same shape; display name is family-scoped and case-insensitive |
+| `POST /api/v1/auth/logout/` with `{}` | Same shape, with both flags `false`; the old server-side session is deleted |
+
+First call session status, retain the `csrftoken` cookie, then send the returned
+`csrf_token` as `X-CSRFToken` on **both** POST endpoints, even before sign-in.
+Retain the `sessionid` cookie returned by login and replace the old CSRF token
+and cookie with the post-login values. A fresh client carrying only `sessionid`
+can check session status (which also bootstraps CSRF) and read the shopping list.
+Status checks do not modify the session or renew its expiry. Auth responses
+are marked `no-store`.
+
+Missing/invalid CSRF returns JSON `403 {"detail":"CSRF Failed: ..."}`.
+Invalid credentials return `400 {"code":"invalid_credentials","detail":"Invalid credentials."}`;
+inactive accounts are rejected too. Invalid/ambiguous payloads return JSON
+`400` with validation errors; malformed JSON returns `400` with `detail`.
+Existing login rate limits apply: family login returns JSON `429` with
+`code:"rate_limited"`, while email login uses the generic `400` failure.
+Unsupported methods return JSON `405` with `detail`.
+
+Login does not clear a required first-login password change. Affected users
+receive `password_change_required:true`, may check status and sign out, and
+still receive `403` with `code:"password_change_required"` from the shopping-list
+API. The existing browser password-change flow remains required.
+Retrying API login while signed in with that flag also returns JSON `403`
+with `code:"password_change_required"`, rather than a browser redirect.
+
+See the [manual session API checks](docs/manual-testing/mobile-session-api.md).
+
 <!-- TOC --><a name="bug-fixes-linting-testing-and-ux-feedback"></a>
 ## Bug fixes, linting, testing and UX feedback
 

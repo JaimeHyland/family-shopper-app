@@ -81,6 +81,70 @@ span.in-basket-text a {
     min-width: 0;
 }
 
+.quantity-ring {
+    display: inline-flex;
+    flex: 0 0 2.75rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #adb5bd;
+    border-radius: 50%;
+    color: inherit;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.quantity-ring--partial {
+    border-color: #ffc107;
+}
+
+.quantity-ring--complete {
+    border-color: #198754;
+}
+
+.unit-attributions,
+.unit-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+}
+
+.row-details {
+    flex-shrink: 0;
+}
+
+.row-details[open] {
+    flex-basis: 100%;
+}
+
+.row-details-summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.row-details-countdown {
+    color: #6c757d;
+    font-size: 0.875em;
+    font-weight: 400;
+}
+
+.row-details-content {
+    padding-top: 0.25rem;
+}
+
+.basket-controls {
+    align-items: center;
+    margin-top: 0.5rem;
+}
+
+.basket-primary {
+    min-height: 44px;
+}
+
 .nav-link.active {
     font-weight: bold;
     color: #007bff;
