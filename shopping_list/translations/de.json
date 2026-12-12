@@ -1,4 +1,6 @@
 {
+  "family_chooser.single": "Deine Familie ist {family_name}.",
+  "family_chooser.multiple": "Du gehörst zu mehr als einer Familie. Wähle aus, welche du öffnen möchtest.",
   "shopping_list.close_list_button": "Liste schließen",
   "shopping_list.close_modal.title": "Einkaufsliste abschließen",
   "shopping_list.close_modal.intro": "Schließe diese Liste ab und beginne eine neue. Bereits gekaufte Artikel bleiben auf der abgeschlossenen Liste; wähle unten aus, welche anderen Artikel auf die neue Liste übernommen werden sollen.",

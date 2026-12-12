@@ -1,14 +1,15 @@
-{% load i18n %}
+{% load i18n static %}
 <!DOCTYPE html>
 <html>
   <head>
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block head_title %}{% endblock head_title %}</title>
+    <link rel="stylesheet" href="{% static 'shopping_list/styles.css' %}">
     {% block extra_head %}
     {% endblock extra_head %}
   </head>
-  <body>
+  <body class="standalone-account">
     {% block body %}
 
     {% if messages %}

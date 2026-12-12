@@ -1,10 +1,15 @@
 {% extends "base.html" %}
+{% load i18n_json %}
 
 {% block content %}
 <div class="container">
     {% if memberships %}
     <h1>Choose a family</h1>
-    <p>You belong to more than one family. Choose which one to open.</p>
+    {% if memberships|length == 1 %}
+    <p>{% t "family_chooser.single" family_name=memberships.0.family.name %}</p>
+    {% else %}
+    <p>{% t "family_chooser.multiple" %}</p>
+    {% endif %}
     <ul class="list-group">
         {% for membership in memberships %}
         <li class="list-group-item">

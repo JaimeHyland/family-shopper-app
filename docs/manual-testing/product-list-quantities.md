@@ -25,3 +25,6 @@
 8. Close the list using the existing workflow. Only units carried to the
    new list count; bought units from the closed list no longer appear.
 9. Check another family and a distinct variant product: counts stay separate.
+10. At phone and desktop widths, compare the Products and Shopping list
+    controls, including an active filter. Check the Products add and filter
+    dialogs, form focus states and product-row details link remain usable.
