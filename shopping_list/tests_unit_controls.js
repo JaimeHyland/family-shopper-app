@@ -57,7 +57,6 @@ test('product quantity breakdown updates live and hides only when total is zero'
     rendered = false;
     assert.doesNotThrow(() => context.updateProductListStatus({product_id: 7}));
 });
-
 test('empty category/shop headings are hidden once every row beneath them is hidden', () => {
     const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
     const source = template.slice(
@@ -168,7 +167,7 @@ test('bought filter toggles fully bought rows without a separate collapse', () =
     const source = template.slice(template.indexOf('// Both visibility filters'),
         template.indexOf('// All quantities, attribution'));
     const events = {};
-    const toggle = {checked: false, addEventListener: (name, fn) => { events[name] = fn; }};
+    const toggle = {checked: true, addEventListener: (name, fn) => { events[name] = fn; }};
     let boughtSyncs = 0, cancelledSyncs = 0;
     let initialize;
     const context = vm.createContext({
@@ -262,142 +261,6 @@ test('live product row refresh serializes updates and restores focus by product'
     assert.ok(selectors.every(selector => !selector.includes('data-state')));
 });
 
-test('row refresh preserves focus and Details open state', async () => {
-    const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
-    const source = template.slice(
-        template.indexOf('let rowRefreshRunning = false;'),
-        template.indexOf('let finalUnitId = null;'),
-    );
-
-    for (const wasOpen of [false, true]) {
-        let focused = false;
-        const oldRow = {dataset: {productId: '9'}};
-        const oldDetails = {open: wasOpen};
-        oldDetails.closest = selector => (
-            selector === 'li[data-product-id]' ? oldRow : null
-        );
-        const oldSummary = {
-            dataset: {},
-            parentElement: oldDetails,
-            matches: selector => selector === '.row-details-summary',
-            closest: selector => selector === 'details.row-details'
-                ? oldDetails : selector === 'li[data-product-id]' ? oldRow : null,
-        };
-        const newSummary = {focus: () => { focused = true; }};
-        const newDetails = {
-            open: false,
-            querySelector: selector => selector === '.row-details-summary'
-                ? newSummary : null,
-        };
-        const newRow = {
-            querySelector: selector => selector === '.row-details' ? newDetails : null,
-        };
-        const list = {
-            innerHTML: '',
-            contains: element => element === oldSummary,
-            querySelector: selector => selector === '[data-product-id="9"]'
-                ? newRow : null,
-        };
-        const fields = {
-            shopping_list: list, 'bought-count': {}, 'buy-my-basket-btn': {},
-        };
-        const context = vm.createContext({
-            document: {
-                activeElement: oldSummary, body: {},
-                getElementById: id => fields[id],
-            },
-            currentOpenListId: 7,
-            window: {
-                location: {
-                    href: 'http://localhost/list/',
-                    reload: () => assert.fail('Unexpected reload'),
-                },
-            },
-            URL, console,
-            syncGroupHeadingVisibility: () => {},
-            fetch: async () => ({
-                ok: true,
-                json: async () => ({
-                    shopping_list_id: 7, rows_html: 'updated', bought_count: 0,
-                    has_basket_items: false, show_completion_suggestion: false,
-                }),
-            }),
-        });
-        vm.runInContext(source, context);
-        await context.refreshShoppingListRows();
-
-        assert.equal(newDetails.open, wasOpen);
-        assert.equal(focused, true);
-    }
-});
-
-test('refresh reopens Details before restoring focus to a secondary action', async () => {
-    const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
-    const source = template.slice(
-        template.indexOf('let rowRefreshRunning = false;'),
-        template.indexOf('let finalUnitId = null;'),
-    );
-    const oldRow = {dataset: {productId: '9'}};
-    const oldDetails = {
-        open: true,
-        closest: selector => selector === 'li[data-product-id]' ? oldRow : null,
-    };
-    const button = {
-        dataset: {itemId: '17', basketAction: 'add_unit'},
-        closest: selector => selector === 'details.row-details' ? oldDetails
-            : selector === 'li[data-product-id]' ? oldRow : null,
-    };
-    const summary = {focus: () => assert.fail('Unexpected summary focus')};
-    const refreshedDetails = {
-        open: false,
-        querySelector: selector => selector === '.row-details-summary' ? summary : null,
-    };
-    const action = {
-        disabled: false,
-        focus: () => assert.equal(refreshedDetails.open, true),
-    };
-    const row = {
-        querySelector: selector => selector === '.row-details' ? refreshedDetails
-            : selector === '[data-basket-action="add_unit"]:not(:disabled)' ||
-                selector === 'button:not(:disabled)' ? action : null,
-    };
-    const list = {
-        innerHTML: '',
-        contains: element => element === button,
-        querySelector: selector => (
-            selector === '[data-unit-ids~="17"]'
-                || selector === '[data-product-id="9"]' ? row : null
-        ),
-    };
-    const fields = {
-        shopping_list: list, 'bought-count': {}, 'buy-my-basket-btn': {},
-    };
-    const context = vm.createContext({
-        document: {
-            activeElement: button, body: {},
-            getElementById: id => fields[id],
-        },
-        currentOpenListId: 7,
-        window: {
-            location: {
-                href: 'http://localhost/list/',
-                reload: () => assert.fail('Unexpected reload'),
-            },
-        },
-        URL, console,
-        syncGroupHeadingVisibility: () => {},
-        fetch: async () => ({
-            ok: true,
-            json: async () => ({
-                shopping_list_id: 7, rows_html: 'updated', bought_count: 0,
-                has_basket_items: false, show_completion_suggestion: false,
-            }),
-        }),
-    });
-    vm.runInContext(source, context);
-    await context.refreshShoppingListRows();
-});
-
 test('disabled controls, final-unit confirmation and dismissal', async () => {
     const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
     const source = template.slice(template.indexOf('function getBootstrapInstance('),
@@ -433,13 +296,17 @@ test('disabled controls, final-unit confirmation and dismissal', async () => {
         getCSRFToken: () => '',
         refreshShoppingListRows: () => { refreshes++; },
         pendingRowFocus: null,
+        openItemDetailsProductId: null,
         console,
         alert: () => assert.fail('Unexpected alert'),
         window: {location: {reload: () => assert.fail('Unexpected reload')}},
     });
+
     vm.runInContext(source, context);
     const button = {disabled: false, dataset: {itemId: '42', basketAction: 'remove_unit'}};
-    const click = target => events.click({target: {closest: () => target}});
+    const click = target => events.click({target: {
+        closest: selector => selector === '[data-basket-action]' ? target : null,
+    }});
     const settle = () => new Promise(resolve => setImmediate(resolve));
 
     click({disabled: true}); // Native disabled button, even if invoked synthetically.
@@ -487,215 +354,158 @@ test('disabled controls, final-unit confirmation and dismissal', async () => {
     assert.equal(shows, 2);
 });
 
-function makeFakeClock() {
-    let now = 0;
-    let nextId = 0;
-    const timers = new Map();
-    return {
-        now: () => now,
-        setTimeout: (callback, delay = 0) => {
-            const id = ++nextId;
-            timers.set(id, {callback, due: now + Number(delay)});
-            return id;
+test('extra-unit confirmation cancels without mutation and confirms exactly once', async () => {
+    const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
+    const source = template.slice(template.indexOf('function getBootstrapInstance('),
+        template.indexOf('function buyMyBasket()')) + '\n' +
+        template.slice(template.indexOf("document.addEventListener('click', function(event) {"),
+            template.indexOf('function showBasketBoughtModal')) + '\n' +
+        template.slice(template.indexOf('let extraUnitId = null;'),
+            template.indexOf('// Updates (or hides) a product catalogue row'));
+    const handlers = {}, fields = {'item-id': {value: ''}, 'action-type': {value: ''}};
+    const modal = {addEventListener: (name, fn) => { handlers.hidden = fn; }};
+    const description = {dataset: {
+        singular: 'The required unit of {name} is covered.',
+        plural: 'All {count} required units of {name} are covered.',
+    }};
+    const confirm = {addEventListener: (name, fn) => { handlers.confirm = fn; }};
+    let response = {ok: false, status: 409, json: async () => ({
+        extra_confirmation_required: true, item_id: 42, required: 3,
+        product_name: '<Milk>',
+    })};
+    const calls = [];
+    const context = vm.createContext({
+        document: {
+            getElementById: id => ({
+                'shopping-list-form': {getAttribute: () => '/shopping-list/'},
+                'extraUnitModal': modal, 'extraUnitModalDescription': description,
+                'confirm-extra-unit': confirm, ...fields,
+            })[id],
+            addEventListener: (name, fn) => { handlers.click = fn; },
         },
-        clearTimeout: id => timers.delete(id),
-        advance: duration => {
-            const target = now + duration;
-            while (true) {
-                const next = [...timers.entries()]
-                    .filter(([, timer]) => timer.due <= target)
-                    .sort((left, right) => left[1].due - right[1].due)[0];
-                if (!next) {
-                    break;
-                }
-                timers.delete(next[0]);
-                now = next[1].due;
-                next[1].callback();
-            }
-            now = target;
+        bootstrap: {Modal: class {
+            static getInstance() { return null; }
+            show() {}
+            hide() { handlers.hidden(); }
+        }},
+        FormData: class {},
+        fetch: () => {
+            calls.push([fields['item-id'].value, fields['action-type'].value]);
+            return Promise.resolve(response);
         },
-    };
-}
+        getCSRFToken: () => '',
+        refreshShoppingListRows: () => {},
+        pendingRowFocus: null,
+        console,
+        alert: () => assert.fail('Unexpected alert'),
+        window: {location: {reload: () => assert.fail('Unexpected reload')}},
+    });
+    vm.runInContext(source, context);
+    const button = {disabled: false, dataset: {itemId: '42', basketAction: 'add_to_basket'}};
+    const click = () => handlers.click({target: {
+        closest: selector => selector === '[data-basket-action]' ? button : null,
+    }});
+    const settle = () => new Promise(resolve => setImmediate(resolve));
+    click();
+    await settle();
+    assert.equal(description.textContent, 'All 3 required units of <Milk> are covered.');
+    handlers.hidden();
+    handlers.confirm.call(confirm);
+    assert.equal(calls.length, 1);
+    button.disabled = false;
+    click();
+    await settle();
+    response = {ok: true, status: 200};
+    handlers.confirm.call(confirm);
+    handlers.confirm.call(confirm);
+    await settle();
+    assert.deepEqual(calls, [
+        ['42', 'add_to_basket'], ['42', 'add_to_basket'],
+        [42, 'confirm_extra_to_basket'],
+    ]);
+});
 
-function makeRowDetailsNode(productId) {
-    const listeners = {};
-    const row = {dataset: {productId: String(productId)}};
-    const details = {
-        open: false,
-        dataset: {},
-        addEventListener: (name, callback) => {
-            (listeners[name] ||= []).push(callback);
-        },
-        closest: selector => selector === 'li[data-product-id]' ? row : null,
-        contains: element => element === summary || element === control,
-        querySelector: selector => selector === '.row-details-summary' ? summary
-            : selector === '.row-details-countdown' ? countdown : null,
-    };
-    const summary = {
-        matches: selector => selector === '.row-details-summary',
-        closest: selector => selector === '.row-details-summary' ? summary
-            : selector === 'details.row-details' ? details
-            : selector === 'li[data-product-id]' ? row : null,
-    };
-    const countdown = {
-        dataset: {countdownLabel: 'Closes in {count}s'},
-        hidden: true,
-        textContent: '',
-    };
-    const control = {
-        matches: selector => selector ===
-            'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])',
-        closest: selector => selector === 'details.row-details' ? details
-            : selector === 'li[data-product-id]' ? row : null,
-    };
-    row.querySelector = selector => selector === '.row-details' ? details : null;
-    return {
-        row,
-        details,
-        summary,
-        countdown,
-        control,
-        fire: (name, target = control) => {
-            for (const listener of listeners[name] || []) {
-                listener({target});
-            }
-        },
-    };
-}
-
-function createRowDetailsContext(clock, document, extras = {}) {
+test('open item modal refreshes server details and handles removed rows without stealing outside focus', () => {
     const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
     const source = template.slice(
         template.indexOf('let rowRefreshRunning = false;'),
-        template.indexOf('let finalUnitId = null;'),
+        template.indexOf('async function refreshShoppingListRows()'),
     );
-    const context = vm.createContext(Object.assign({
-        document,
-        Date: {now: clock.now},
-        setTimeout: clock.setTimeout,
-        clearTimeout: clock.clearTimeout,
-        URL,
-        console,
-        syncGroupHeadingVisibility: () => {},
-    }, extras));
-    vm.runInContext(source, context);
-    return context;
-}
-
-test('Details auto-closes after inactivity, resets after interaction and closes manually', () => {
-    const clock = makeFakeClock();
-    const document = {body: {}};
-    document.activeElement = document.body;
-    const detailsNode = makeRowDetailsNode(9);
-    const context = createRowDetailsContext(clock, document);
-    context.initializeRowDetails({
-        querySelectorAll: () => [detailsNode.details],
-    });
-
-    detailsNode.details.open = true;
-    detailsNode.fire('click', detailsNode.summary);
-    clock.advance(0);
-    assert.equal(detailsNode.countdown.textContent, 'Closes in 6s');
-    assert.equal(detailsNode.countdown.hidden, false);
-    clock.advance(3000);
-    assert.equal(detailsNode.countdown.textContent, 'Closes in 3s');
-    detailsNode.fire('click', detailsNode.control);
-    assert.equal(detailsNode.countdown.textContent, 'Closes in 6s');
-    clock.advance(5999);
-    assert.equal(detailsNode.details.open, true);
-    assert.equal(detailsNode.countdown.textContent, 'Closes in 1s');
-    clock.advance(1);
-    assert.equal(detailsNode.details.open, false);
-    assert.equal(detailsNode.countdown.hidden, true);
-
-    detailsNode.details.open = true;
-    detailsNode.fire('click', detailsNode.summary);
-    detailsNode.details.open = false;
-    clock.advance(0);
-    assert.equal(vm.runInContext('rowDetailsTimers.size', context), 0);
-});
-
-test('Details timeout pauses while a control has focus and resumes with remaining time', () => {
-    const clock = makeFakeClock();
-    const document = {body: {}};
-    document.activeElement = document.body;
-    const detailsNode = makeRowDetailsNode(9);
-    const context = createRowDetailsContext(clock, document);
-    context.initializeRowDetails({
-        querySelectorAll: () => [detailsNode.details],
-    });
-    detailsNode.details.open = true;
-    context.resetRowDetailsTimer(detailsNode.details);
-
-    clock.advance(2500);
-    assert.equal(detailsNode.countdown.textContent, 'Closes in 4s');
-    document.activeElement = detailsNode.control;
-    detailsNode.fire('focusin');
-    clock.advance(10000);
-    assert.equal(detailsNode.details.open, true);
-    assert.equal(detailsNode.countdown.textContent, 'Closes in 4s');
-
-    document.activeElement = document.body;
-    detailsNode.fire('focusout');
-    clock.advance(0);
-    clock.advance(3499);
-    assert.equal(detailsNode.details.open, true);
-    assert.equal(detailsNode.countdown.textContent, 'Closes in 1s');
-    clock.advance(1);
-    assert.equal(detailsNode.details.open, false);
-});
-
-test('row refresh preserves open Details and its remaining inactivity time', async () => {
-    const clock = makeFakeClock();
-    const document = {body: {}, activeElement: null};
-    document.activeElement = document.body;
-    let current = makeRowDetailsNode(9);
-    const list = {
-        contains: () => false,
-        querySelectorAll: () => [current.details],
-        querySelector: selector => selector === '[data-product-id="9"]'
-            ? current.row : null,
-        get innerHTML() { return ''; },
-        set innerHTML(_html) { current = makeRowDetailsNode(9); },
+    let focused = '', available = true;
+    const oldAction = {dataset: {basketAction: 'remove_unit'}};
+    const newAction = {focus: () => { focused = 'action'; }};
+    const close = {focus: () => { focused = 'close'; }};
+    const confirmation = {hidden: false, contains: element => element === confirmationFocus};
+    const confirmationFocus = {};
+    const content = {
+        dataset: {unavailable: 'Unavailable'}, textContent: '',
+        contains: element => element === oldAction,
+        replaceChildren: child => { content.rendered = child; },
+        querySelector: selector => selector === '[data-basket-action="remove_unit"]:not(:disabled)'
+            ? newAction : null,
     };
     const fields = {
-        shopping_list: list,
-        'bought-count': {},
-        'buy-my-basket-btn': {},
+        itemDetailsContent: content, itemDetailsModalLabel: {},
+        itemDetailsClose: close, itemDetailsFinalConfirmation: confirmation,
     };
-    const context = createRowDetailsContext(clock, document, {
-        currentOpenListId: 7,
-        window: {
-            location: {
-                href: 'http://localhost/list/',
-                reload: () => assert.fail('Unexpected reload'),
-            },
-        },
-        fetch: async () => ({
-            ok: true,
-            json: async () => ({
-                shopping_list_id: 7,
-                rows_html: 'updated',
-                bought_count: 0,
-                has_basket_items: false,
-                show_completion_suggestion: false,
-            }),
-        }),
-        document: Object.assign(document, {getElementById: id => fields[id]}),
-        showListCompleteModal: () => assert.fail('Unexpected completion modal'),
+    const row = {querySelector: selector => selector === '.item-details-template'
+        ? {content: {cloneNode: () => 'updated details'}}
+        : {textContent: 'Milk'}};
+    const list = {querySelector: () => available ? row : null};
+    const context = vm.createContext({
+        document: {getElementById: id => fields[id]},
+        finalUnitId: 42,
     });
-    context.initializeRowDetails(list);
-    current.details.open = true;
-    context.resetRowDetailsTimer(current.details);
-    clock.advance(2000);
+    vm.runInContext(source, context);
+    vm.runInContext('openItemDetailsProductId = "9"', context);
+    context.refreshItemDetails(list, oldAction);
+    assert.equal(content.rendered, 'updated details');
+    assert.equal(fields.itemDetailsModalLabel.textContent, 'Milk');
+    assert.equal(focused, 'action');
+    focused = '';
+    context.refreshItemDetails(list, {});
+    assert.equal(focused, '');
+    available = false;
+    context.refreshItemDetails(list, confirmationFocus);
+    assert.equal(content.textContent, 'Unavailable');
+    assert.equal(confirmation.hidden, true);
+    assert.equal(context.finalUnitId, null);
+    assert.equal(focused, 'close');
+});
 
-    await context.refreshShoppingListRows();
-
-    assert.equal(current.details.open, true);
-    assert.equal(current.countdown.textContent, 'Closes in 4s');
-    clock.advance(3999);
-    assert.equal(current.details.open, true);
-    assert.equal(current.countdown.textContent, 'Closes in 1s');
-    clock.advance(1);
-    assert.equal(current.details.open, false);
+test('final-unit confirmation stays inside item modal and cancels or confirms once', () => {
+    const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
+    const source = template.slice(
+        template.indexOf('let finalUnitId = null;'),
+        template.indexOf("document.addEventListener('click', function(event) {"),
+    );
+    const handlers = {}, calls = [];
+    const fields = {
+        itemDetailsModal: {addEventListener: (name, fn) => { handlers.hidden = fn; }},
+        itemDetailsFinalConfirmation: {hidden: true},
+        'keep-item-details-unit': {
+            addEventListener: (name, fn) => { handlers.keep = fn; }, focus: () => {},
+        },
+        'confirm-item-details-final-unit': {
+            addEventListener: (name, fn) => { handlers.confirm = fn; },
+        },
+    };
+    const context = vm.createContext({
+        document: {getElementById: id => fields[id]},
+        openItemDetailsProductId: '9',
+        refreshShoppingListRows: () => calls.push('refresh'),
+        updateForm: (id, action) => calls.push([id, action]),
+        submitForm: () => calls.push('submit'),
+    });
+    vm.runInContext(source, context);
+    context.showFinalUnitModal(42);
+    assert.equal(fields.itemDetailsFinalConfirmation.hidden, false);
+    handlers.keep();
+    assert.equal(fields.itemDetailsFinalConfirmation.hidden, true);
+    handlers.confirm();
+    assert.deepEqual(calls, ['refresh']);
+    context.showFinalUnitModal(42);
+    handlers.confirm();
+    handlers.confirm();
+    assert.deepEqual(calls, ['refresh', [42, 'cancel_final_unit'], 'submit']);
 });

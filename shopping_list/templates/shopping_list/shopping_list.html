@@ -16,7 +16,7 @@
       <div class="row">
         <div class="col-12 d-flex flex-wrap align-items-center justify-content-between mb-2">
           <h3 class="mx-3 mb-2">{{ request.family.name }} shopping list</h3>
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mx-3 mb-2">
+          <div class="d-flex flex-wrap align-items-center justify-content-center gap-3 mx-3 mb-2">
             <form method="get" action="{% url 'shopping_list' family_slug=request.family.slug %}" class="d-flex align-items-center gap-1 mb-0">
               <label for="group-by-select" class="mb-0">Group by:</label>
               <select id="group-by-select" name="group_by" onchange="this.form.submit()">
@@ -27,26 +27,28 @@
                 <option value="shop_category" {% if group_by == 'shop_category' %}selected{% endif %}>Shop, then category</option>
               </select>
             </form>
-            <div class="d-flex align-items-center gap-1">
-              <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#filterModal">
-                Filter{% if filter_state.categories or filter_state.shops %} (active){% endif %}
-              </button>
-              {% if filter_state.categories or filter_state.shops %}
-              <a class="btn btn-link btn-sm" href="{% url 'shopping_list' family_slug=request.family.slug %}?filter_applied=1">Remove filter</a>
-              {% endif %}
-            </div>
-            <div class="d-flex align-items-center gap-1">
-              <!-- Always available, regardless of whether the list is
-                   "complete" - the user may decide to close it out even
-                   with unpurchased or cancelled items still on it. -->
-              <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#listCompleteModal">
-                {% t "shopping_list.close_list_button" %}
-              </button>
+            <div class="d-flex align-items-start gap-3 mw-100">
+              <div class="d-flex flex-wrap align-items-center gap-1">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#filterModal">
+                  Filter{% if filter_state.categories or filter_state.shops %} (active){% endif %}
+                </button>
+                {% if filter_state.categories or filter_state.shops %}
+                <a class="btn btn-link btn-sm" href="{% url 'shopping_list' family_slug=request.family.slug %}?filter_applied=1">Remove filter</a>
+                {% endif %}
+              </div>
+              <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                <!-- Always available, regardless of whether the list is
+                     "complete" - the user may decide to close it out even
+                     with unpurchased or cancelled items still on it. -->
+                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#listCompleteModal">
+                  {% t "shopping_list.close_list_button" %}
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-        <div class="mx-lg-3 mb-2">
+        <div class="shopping-list-action mx-3 mb-2">
           <a href="{% url 'product_list' family_slug=request.family.slug %}" class="btn btn-primary">{% t "shopping_list.add_items" %}</a>
         </div>
         <form id="shopping-list-form" method="post" action="{% url 'shopping_list' family_slug=request.family.slug %}" class="w-100">
@@ -55,14 +57,60 @@
           <input type="hidden" id="item-id" name="item_id" value="">
           <input type="hidden" name="shopping_list_id" value="{{ open_list.id }}">
           <input type="hidden" id="action-type" name="action" value="">
-          <ul id="shopping_list" class="list-group list-group-flush mx-lg-3 hide-cancelled hide-bought">
+          <ul id="shopping_list" class="list-group list-group-flush mx-3 hide-cancelled" tabindex="-1">
             {% include "shopping_list/_shopping_list_rows.html" %}
           </ul>
 
-          <div class="mx-lg-3 mt-3">
+          <div class="shopping-list-action mx-3 mt-3">
             <button type="button" id="buy-my-basket-btn" class="btn btn-success" onclick="buyMyBasket()" {% if not has_basket_items %}disabled{% endif %}>{% t "shopping_list.purchase_basket" %}</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="itemDetailsModal" tabindex="-1" aria-labelledby="itemDetailsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="itemDetailsModalLabel"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+      </div>
+      <div class="modal-body">
+        <div id="itemDetailsBasketNotice" role="status" aria-live="polite"
+             data-one="{% t 'shopping_list.item_details.basket_notice_one' %}"
+             data-many="{% t 'shopping_list.item_details.basket_notice_many' %}"></div>
+        <div id="itemDetailsCompleteNotice" role="status" aria-live="polite"
+             data-message="{% t 'shopping_list.item_details.complete_notice' %}"></div>
+        <div id="itemDetailsContent" data-unavailable="{% t 'shopping_list.item_details.unavailable' %}"></div>
+        <div id="itemDetailsFinalConfirmation" hidden>
+          <h6>{% t 'shopping_list.final_unit.title' %}</h6>
+          <p>{% t 'shopping_list.final_unit.description' %}</p>
+          <button type="button" class="btn btn-secondary" id="keep-item-details-unit">{% t 'shopping_list.final_unit.dismiss' %}</button>
+          <button type="button" class="btn btn-danger" id="confirm-item-details-final-unit">{% t 'shopping_list.final_unit.confirm' %}</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="itemDetailsClose" data-bs-dismiss="modal">{% t 'shopping_list.close_modal.close_aria' %}</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="extraUnitModal" tabindex="-1" aria-labelledby="extraUnitModalLabel" aria-describedby="extraUnitModalDescription" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="extraUnitModalLabel">{% t 'shopping_list.extra_unit.title' %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+      </div>
+      <div class="modal-body" id="extraUnitModalDescription"
+           data-singular="{% t 'shopping_list.extra_unit.description_one' %}"
+           data-plural="{% t 'shopping_list.extra_unit.description_many' %}"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'shopping_list.extra_unit.dismiss' %}</button>
+        <button type="button" class="btn btn-success" id="confirm-extra-unit">{% t 'shopping_list.extra_unit.confirm' %}</button>
       </div>
     </div>
   </div>
@@ -111,7 +159,7 @@
           <fieldset class="mb-3">
             <legend class="h6 mb-1">{% t "shopping_list.visibility" %}</legend>
             <div class="form-check">
-              <input class="form-check-input" type="checkbox" id="bought-toggle" aria-controls="shopping_list">
+              <input class="form-check-input" type="checkbox" id="bought-toggle" aria-controls="shopping_list" checked>
               <label class="form-check-label" for="bought-toggle">{% t "shopping_list.show_bought" %} (<span id="bought-count">{{ bought_unit_count }}</span>)</label>
             </div>
             <div class="form-check">

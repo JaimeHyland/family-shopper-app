@@ -1,35 +1,48 @@
-# One shopping-list row per product
+# Shopping-list product rows
 
 ## Preconditions
 
-- Use a development family with two members, an open shopping list and
-  three units of Chocolate bar.
-- Open Shopping list as each member in separate browsers.
+- Use a development family with two members and an open list containing
+  three required units of Milk. Open the list as each member separately.
 
 ## Checks
 
-1. Chocolate bar appears once, with total 3, On the list 3, In a basket 0,
-   Bought 0, using the same readable light badge as Products.
-2. Put one unit in each member's basket. The product still appears once
-   on both browsers without reloading. Counts are 3 / 1 / 2 / 0, with
-   each member named alongside their basket quantity.
-3. Put the last unassigned unit in a basket. Only now is Put in basket
-   disabled. Return one unit: it becomes enabled again.
-4. Return removes only a unit in the signed-in member's basket; it is
-   disabled for a member with no unit of this product in their basket.
-5. Buy one member's basket. The same row shows bought counts attributed
-   to that member and preserves the other member's basket ownership.
-   Buy all remaining units: the product is hidden until Show bought items
-   is selected, then appears once in the main list with no purchase controls.
-6. Check all grouping modes, live updates with the filter modal open,
-   keyboard focus after an action, and a narrow/mobile window.
-7. Change preferred shops on individual units. Shop filters continue to
-   count matching units only. A visible basket-only subset can still use
-   Put in basket if an eligible unit exists outside that filter.
-8. Add or remove an ordinary unit and confirm/cancel the final-unit dialog.
-   Other members' basket and bought units must remain unchanged.
-9. A cancelled unit appears in the breakdown without hiding other active
-   units. Fully cancelled products use the existing Show cancelled items
-   toggle. Restoring a unit updates the row without duplicating it.
-10. Check English, German and Spanish labels, long member names, distinct
-    variants, another family's list and closing/carrying forward the list.
+1. Both pages show `Milk x 3`, a very pale green basket-and-down-arrow
+   button and an empty status slot. A product with one required unit has
+   no suffix. Hover and keyboard-focus the controls to check their tooltips.
+2. The first member puts one unit in their basket. Both pages update without
+   reloading: the button is darker pastel green, with no icon. The
+   information icon announces "Show item details" and opens a modal titled
+   Milk. Its table shows Total on list 3, Outstanding 2, In a basket 1 and
+   Bought 0; shopper names and secondary controls appear below it. A basket
+   containing an item appears to the right of those controls.
+3. The first member puts the remaining units in their basket. The button
+   becomes full green with a labelled basket icon. It remains enabled. In
+   the modal, the basket indicator looks full; it also looks full if bought
+   and basketed units together cover the required quantity.
+4. The second member presses the button, cancels the confirmation and
+   verifies nothing changes. Repeat and confirm; exactly one extra appears
+   in their basket and the row still reads `Milk x 3`. Return the extra
+   using Details: it remains unassigned, and the button stays full green
+   with the basket icon. The modal still shows Total on list 3 and
+   Outstanding 0; In a basket changes from 4 to 3.
+5. Buy both baskets. The row stays visible with a full-green button and a
+   labelled tick. Add an extra via confirmation: the basket icon returns.
+   Buy or return it; the tick returns when no baskets contain Milk.
+6. With one required unit outstanding, press the button concurrently as
+   both members. One succeeds and the other must confirm before adding an
+   extra. Confirm and cancel on separate attempts.
+7. Leave the modal open for more than six seconds. Use a secondary control,
+   then change Milk from the other member's page: the modal stays open and
+   shows each updated breakdown and shopper. Test the final-unit confirmation
+   and a basket purchase notification while it is open.
+8. Close the modal using its Close button, then reopen it and press Escape.
+   In both cases focus returns to the information button at the same place
+   in the list. The underlying row does not change height while it is open.
+9. Check keyboard operation, narrow screens, all grouping modes, filters,
+   modal controls, and English, German and Spanish. On a phone the four
+   quantities form label/count rows; on a wide screen they sit side by side.
+   The information button is to the left of the product name. Check that the action
+   icon differs from the filled-basket status icon and that the status slot
+   keeps controls aligned. Confirm that cancelled products have no basket
+   action and that the bought visibility toggle works.
