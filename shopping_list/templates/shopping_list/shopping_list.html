@@ -2,8 +2,11 @@
 {% load custom_filters %}
 {% load i18n_json %}
 
+{% block page_class %}{% endblock %}
+
 {% block content %}
 
+<div class="shopping-list-page">
 {% for message in messages %}
 <div class="container mt-3">
   <div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>
@@ -17,7 +20,7 @@
         <div class="col-12 d-flex flex-wrap align-items-center justify-content-between mb-2">
           <h3 class="mx-3 mb-2">{{ request.family.name }} shopping list</h3>
           <div class="d-flex flex-wrap align-items-center justify-content-center gap-3 mx-3 mb-2">
-            <form method="get" action="{% url 'shopping_list' family_slug=request.family.slug %}" class="d-flex align-items-center gap-1 mb-0">
+            <form method="get" action="{% url 'shopping_list' family_slug=request.family.slug %}" class="shopping-list-group-by d-flex align-items-center mb-0">
               <label for="group-by-select" class="mb-0">Group by:</label>
               <select id="group-by-select" name="group_by" onchange="this.form.submit()">
                 <option value="none" {% if group_by == 'none' %}selected{% endif %}>No grouping</option>
@@ -29,7 +32,7 @@
             </form>
             <div class="d-flex align-items-start gap-3 mw-100">
               <div class="d-flex flex-wrap align-items-center gap-1">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#filterModal">
+                <button type="button" class="btn btn-outline-secondary btn-sm shopping-list-header-control{% if filter_state.categories or filter_state.shops %} shopping-list-filter-active{% endif %}" data-bs-toggle="modal" data-bs-target="#filterModal">
                   Filter{% if filter_state.categories or filter_state.shops %} (active){% endif %}
                 </button>
                 {% if filter_state.categories or filter_state.shops %}
@@ -40,7 +43,7 @@
                 <!-- Always available, regardless of whether the list is
                      "complete" - the user may decide to close it out even
                      with unpurchased or cancelled items still on it. -->
-                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#listCompleteModal">
+                <button type="button" class="btn btn-outline-primary btn-sm shopping-list-header-control" data-bs-toggle="modal" data-bs-target="#listCompleteModal">
                   {% t "shopping_list.close_list_button" %}
                 </button>
               </div>
@@ -68,7 +71,6 @@
       </div>
     </div>
   </div>
-</div>
 
 <div class="modal fade" id="itemDetailsModal" tabindex="-1" aria-labelledby="itemDetailsModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-scrollable">
@@ -240,5 +242,6 @@
       </div>
     </div>
   </div>
+</div>
 </div>
 {% endblock %}

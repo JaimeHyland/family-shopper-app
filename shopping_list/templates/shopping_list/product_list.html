@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 
+{% block page_class %}{% endblock %}
+
 {% block content %}
 
+<div class="product-list-page">
 <div class="col-12 mt-3">
   <div class="row justify-content-center">
     <div class="col-lg-8">
@@ -12,7 +15,7 @@
         <div class="col-12 d-flex flex-wrap align-items-center justify-content-between mb-2">
           <div class="d-flex align-items-center gap-2 mx-3 mb-2">
             {% if request.family_membership.is_family_admin %}
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addProductModal">Add a new product</button>
+            <button type="button" class="btn btn-primary product-list-primary-action" data-bs-toggle="modal" data-bs-target="#addProductModal">Add a new product</button>
             {% else %}
             <button type="button" class="btn btn-close-white" data-bs-toggle="modal" data-bs-target="#addProductModal" disabled>Ask a family admin to add a new product</button>
             {% endif %}
@@ -20,7 +23,7 @@
             <h3 class="mb-0">Products</h3>
           </div>
           <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mx-3 mb-2">
-            <form method="get" action="{% url 'product_list' family_slug=request.family.slug %}" class="d-flex align-items-center gap-1 mb-0">
+            <form method="get" action="{% url 'product_list' family_slug=request.family.slug %}" class="shopping-list-group-by d-flex align-items-center mb-0">
               <label for="product-group-by-select" class="mb-0">Group by:</label>
               <select id="product-group-by-select" name="group_by" onchange="this.form.submit()">
                 <option value="none" {% if group_by == 'none' %}selected{% endif %}>No grouping</option>
@@ -31,7 +34,7 @@
               </select>
             </form>
             <div class="d-flex align-items-center gap-1">
-              <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#productFilterModal">
+              <button type="button" class="btn btn-outline-secondary btn-sm shopping-list-header-control{% if filter_state.categories or filter_state.shops %} shopping-list-filter-active{% endif %}" data-bs-toggle="modal" data-bs-target="#productFilterModal">
                 Filter{% if filter_state.categories or filter_state.shops %} (active){% endif %}
               </button>
               {% if filter_state.categories or filter_state.shops %}
@@ -260,6 +263,7 @@
       </form>
     </div>
   </div>
+</div>
 </div>
 
 {% endblock %}

@@ -46,3 +46,8 @@
    icon differs from the filled-basket status icon and that the status slot
    keeps controls aligned. Confirm that cancelled products have no basket
    action and that the bought visibility toggle works.
+10. At phone and desktop widths in each language, check Group by and Filter
+    are subdued, Add items is green and Close list stands out in amber, with
+    aligned control heights.
+    With a filter active, its state remains obvious. Hover and keyboard-focus the controls; check
+    labels fit, the two buttons wrap together, and basket greens stay distinct.
