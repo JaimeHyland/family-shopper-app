@@ -253,6 +253,10 @@ function submitForm() {
     .then(async response => {
         if (response.status === 409) {
             const data = await response.json();
+            if (data.extra_confirmation_required) {
+                showExtraUnitModal(data);
+                return;
+            }
             if (data.confirmation_required) {
                 showFinalUnitModal(data.item_id);
                 return;
@@ -423,7 +427,6 @@ function syncGroupHeadingVisibility() {
 
 // Both visibility filters operate on the consolidated product rows.
 document.addEventListener('DOMContentLoaded', function() {
-    initializeRowDetails(document);
     const boughtToggle = document.getElementById('bought-toggle');
     if (boughtToggle) {
         boughtToggle.addEventListener('change', toggleBoughtVisibility);
@@ -438,298 +441,38 @@ document.addEventListener('DOMContentLoaded', function() {
 let rowRefreshRunning = false;
 let rowRefreshAgain = false;
 let pendingRowFocus = null;
-const ROW_DETAILS_IDLE_MS = 6000;
-const rowDetailsTimers = new Map();
+let openItemDetailsProductId = null;
 
-function rowDetailsProductId(details) {
-    const row = details.closest('li[data-product-id]');
-    return row && row.dataset.productId;
-}
-
-function rowDetailsHasFocusedControl(details) {
-    const active = document.activeElement;
-    let isInsideDetails = false;
-    if (active && typeof details.contains === 'function') {
-        isInsideDetails = details.contains(active);
-    } else if (active && active.closest) {
-        isInsideDetails = active.closest('details.row-details') === details;
+function refreshItemDetails(list, focusSource) {
+    if (openItemDetailsProductId === null) {
+        return;
     }
-    if (!active || active === document.body || !active.matches
-        || !isInsideDetails || active.matches('.row-details-summary')) {
-        return false;
-    }
-    return active.matches(
-        'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])',
+    const content = document.getElementById('itemDetailsContent');
+    const row = list.querySelector(
+        `[data-product-id="${openItemDetailsProductId}"]`,
     );
-}
-
-function getRowDetailsTimer(details) {
-    if (details.isConnected === false) {
-        return null;
-    }
-    const productId = rowDetailsProductId(details);
-    if (!productId) {
-        return null;
-    }
-    let state = rowDetailsTimers.get(productId);
-    if (!state) {
-        state = {
-            productId,
-            details,
-            remainingMs: ROW_DETAILS_IDLE_MS,
-            deadline: null,
-            timeoutId: null,
-            countdownTimeoutId: null,
-            paused: false,
-        };
-        rowDetailsTimers.set(productId, state);
-    } else {
-        state.details = details;
-    }
-    return state;
-}
-
-function clearRowDetailsTimeout(state, preserveRemaining) {
-    if (preserveRemaining && state.timeoutId !== null
-        && state.deadline !== null) {
-        state.remainingMs = Math.max(0, state.deadline - Date.now());
-    }
-    if (state.timeoutId !== null && typeof clearTimeout === 'function') {
-        clearTimeout(state.timeoutId);
-    }
-    state.timeoutId = null;
-    if (state.countdownTimeoutId !== null
-        && typeof clearTimeout === 'function') {
-        clearTimeout(state.countdownTimeoutId);
-    }
-    state.countdownTimeoutId = null;
-    state.deadline = null;
-}
-
-function updateRowDetailsCountdown(state, remainingMs) {
-    const details = state && state.details;
-    const countdown = details
-        && details.querySelector('.row-details-countdown');
-    if (!countdown) {
-        return;
-    }
-    if (!details.open) {
-        countdown.hidden = true;
-        return;
-    }
-    const seconds = Math.max(1, Math.ceil(Math.max(0, remainingMs) / 1000));
-    countdown.textContent = countdown.dataset.countdownLabel
-        .replace('{count}', String(seconds));
-    countdown.hidden = false;
-}
-
-function scheduleRowDetailsCountdown(state) {
-    if (!state || state.paused || !state.details || !state.details.open
-        || state.deadline === null || typeof setTimeout !== 'function') {
-        return;
-    }
-    const remainingMs = Math.max(0, state.deadline - Date.now());
-    updateRowDetailsCountdown(state, remainingMs);
-    if (remainingMs === 0) {
-        return;
-    }
-    state.countdownTimeoutId = setTimeout(function() {
-        state.countdownTimeoutId = null;
-        if (state.paused || !state.details || !state.details.open) {
-            return;
+    const template = row && row.querySelector('.item-details-template');
+    const hadFocus = focusSource && content.contains(focusSource);
+    if (!template) {
+        const confirmation = document.getElementById('itemDetailsFinalConfirmation');
+        const confirmationHadFocus = focusSource && confirmation.contains(focusSource);
+        content.textContent = content.dataset.unavailable;
+        confirmation.hidden = true;
+        finalUnitId = null;
+        if (hadFocus || confirmationHadFocus) {
+            document.getElementById('itemDetailsClose').focus({preventScroll: true});
         }
-        scheduleRowDetailsCountdown(state);
-    }, Math.min(1000, remainingMs));
-}
-
-function scheduleRowDetailsTimeout(state) {
-    if (!state || state.paused || !state.details || !state.details.open
-        || typeof setTimeout !== 'function') {
         return;
     }
-    clearRowDetailsTimeout(state, false);
-    const delay = Math.max(0, state.remainingMs);
-    state.deadline = Date.now() + delay;
-    state.timeoutId = setTimeout(function() {
-        state.timeoutId = null;
-        state.deadline = null;
-        state.remainingMs = 0;
-        if (state.details && state.details.open
-            && !rowDetailsHasFocusedControl(state.details)) {
-            state.details.open = false;
-        }
-        updateRowDetailsCountdown(state, 0);
-        clearRowDetailsTimeout(state, false);
-        rowDetailsTimers.delete(state.productId);
-    }, delay);
-    scheduleRowDetailsCountdown(state);
-}
-
-function stopRowDetailsTimer(details) {
-    if (details.isConnected === false) {
-        return;
-    }
-    const productId = rowDetailsProductId(details);
-    const state = productId && rowDetailsTimers.get(productId);
-    if (state) {
-        clearRowDetailsTimeout(state, false);
-        rowDetailsTimers.delete(productId);
-    }
-    updateRowDetailsCountdown({details}, 0);
-}
-
-function resetRowDetailsTimer(details) {
-    if (!details.open) {
-        return;
-    }
-    const state = getRowDetailsTimer(details);
-    if (!state) {
-        return;
-    }
-    clearRowDetailsTimeout(state, false);
-    state.remainingMs = ROW_DETAILS_IDLE_MS;
-    state.paused = rowDetailsHasFocusedControl(details);
-    updateRowDetailsCountdown(state, state.remainingMs);
-    scheduleRowDetailsTimeout(state);
-}
-
-function syncRowDetailsFocus(details) {
-    if (!details.open) {
-        return;
-    }
-    const state = getRowDetailsTimer(details);
-    if (!state) {
-        return;
-    }
-    if (rowDetailsHasFocusedControl(details)) {
-        if (!state.paused) {
-            clearRowDetailsTimeout(state, true);
-            state.paused = true;
-            updateRowDetailsCountdown(state, state.remainingMs);
-        }
-    } else if (state.paused) {
-        state.paused = false;
-        scheduleRowDetailsTimeout(state);
-    }
-}
-
-function initializeRowDetails(root) {
-    if (!root || typeof root.querySelectorAll !== 'function') {
-        return;
-    }
-    for (const details of root.querySelectorAll('details.row-details')) {
-        if (details.dataset.rowDetailsInitialized) {
-            continue;
-        }
-        details.dataset.rowDetailsInitialized = 'true';
-        details.addEventListener('click', function(event) {
-            const summary = event.target.closest
-                && event.target.closest('.row-details-summary');
-            if (summary) {
-                if (typeof setTimeout === 'function') {
-                    setTimeout(function() {
-                        if (details.isConnected === false) {
-                            return;
-                        }
-                        if (details.open) {
-                            resetRowDetailsTimer(details);
-                        } else {
-                            stopRowDetailsTimer(details);
-                        }
-                    }, 0);
-                }
-            } else {
-                resetRowDetailsTimer(details);
-            }
-        });
-        for (const eventName of ['pointerdown', 'keydown', 'input', 'change']) {
-            details.addEventListener(eventName, function() {
-                resetRowDetailsTimer(details);
-            });
-        }
-        details.addEventListener('focusin', function() {
-            syncRowDetailsFocus(details);
-        });
-        details.addEventListener('focusout', function() {
-            if (typeof setTimeout === 'function') {
-                setTimeout(function() {
-                    syncRowDetailsFocus(details);
-                }, 0);
-            } else {
-                syncRowDetailsFocus(details);
-            }
-        });
-        if (details.open) {
-            resetRowDetailsTimer(details);
-        }
-    }
-}
-
-function snapshotOpenRowDetails(list, focusedDetails) {
-    const detailsElements = typeof list.querySelectorAll === 'function'
-        ? Array.from(list.querySelectorAll('details.row-details')) : [];
-    if (focusedDetails && focusedDetails.open
-        && !detailsElements.includes(focusedDetails)) {
-        detailsElements.push(focusedDetails);
-    }
-    const snapshots = [];
-    for (const details of detailsElements) {
-        if (!details.open) {
-            continue;
-        }
-        const state = getRowDetailsTimer(details);
-        if (!state) {
-            continue;
-        }
-        clearRowDetailsTimeout(state, true);
-        if (rowDetailsHasFocusedControl(details)) {
-            state.paused = true;
-        }
-        snapshots.push({
-            productId: state.productId,
-            state,
-            remainingMs: state.remainingMs,
-            paused: state.paused,
-        });
-    }
-    for (const [productId, state] of rowDetailsTimers) {
-        if (!state.details || !state.details.open) {
-            clearRowDetailsTimeout(state, false);
-            rowDetailsTimers.delete(productId);
-        }
-    }
-    return snapshots;
-}
-
-function restoreOpenRowDetails(list, snapshots) {
-    const restored = [];
-    for (const snapshot of snapshots) {
-        const row = list.querySelector(
-            `[data-product-id="${snapshot.productId}"]`,
+    const action = hadFocus ? focusSource.dataset.basketAction : null;
+    document.getElementById('itemDetailsModalLabel').textContent =
+        row.querySelector('.product-name-style').textContent;
+    content.replaceChildren(template.content.cloneNode(true));
+    if (hadFocus) {
+        const control = action && content.querySelector(
+            `[data-basket-action="${action}"]:not(:disabled)`,
         );
-        const details = row && row.querySelector('.row-details');
-        if (!details) {
-            clearRowDetailsTimeout(snapshot.state, false);
-            rowDetailsTimers.delete(snapshot.productId);
-            continue;
-        }
-        details.open = true;
-        snapshot.state.details = details;
-        snapshot.state.remainingMs = snapshot.remainingMs;
-        snapshot.state.deadline = null;
-        snapshot.state.timeoutId = null;
-        snapshot.state.paused = snapshot.paused;
-        rowDetailsTimers.set(snapshot.productId, snapshot.state);
-        restored.push({details, state: snapshot.state});
-    }
-    return restored;
-}
-
-function resumeRestoredRowDetails(restored) {
-    for (const {details, state} of restored) {
-        state.paused = rowDetailsHasFocusedControl(details);
-        updateRowDetailsCountdown(state, state.remainingMs);
-        scheduleRowDetailsTimeout(state);
+        (control || document.getElementById('itemDetailsClose')).focus({preventScroll: true});
     }
 }
 
@@ -762,35 +505,20 @@ async function refreshShoppingListRows() {
             // or any control outside the list. Remember clicked buttons
             // because disabling one can move focus back to the body.
             const focusSource = list.contains(active) ? active
-                : active === document.body ? pendingRowFocus : null;
+                : active === document.body && pendingRowFocus && list.contains(pendingRowFocus)
+                    ? pendingRowFocus : null;
             const itemId = focusSource
                 ? focusSource.dataset.itemId || focusSource.value : null;
             const sourceRow = focusSource && focusSource.closest('li[data-product-id]');
-            const detailsSummary = focusSource && focusSource.matches
-                && focusSource.matches('.row-details-summary')
-                ? focusSource : null;
-            const detailsElement = focusSource
-                && focusSource.closest('details.row-details');
-            const detailsRow = detailsElement
-                && detailsElement.closest('li[data-product-id]');
-            const detailsProductId = detailsRow && detailsRow.dataset.productId;
-            const detailsWereOpen = detailsElement && detailsElement.open;
+            const detailsFocused = focusSource && focusSource.matches
+                && focusSource.matches('[data-item-details]');
             const controlSelector = focusSource && focusSource.dataset.basketAction
                 ? `[data-basket-action="${focusSource.dataset.basketAction}"]` : null;
-            const openDetails = snapshotOpenRowDetails(list, detailsElement);
             list.innerHTML = data.rows_html;
-            initializeRowDetails(list);
-            const restoredDetails = restoreOpenRowDetails(list, openDetails);
             syncGroupHeadingVisibility();
             document.getElementById('bought-count').textContent = data.bought_count;
             document.getElementById('buy-my-basket-btn').disabled = !data.has_basket_items;
-            const refreshedDetailsRow = detailsProductId && list.querySelector(
-                `[data-product-id="${detailsProductId}"]`,
-            );
-            const refreshedDetails = refreshedDetailsRow
-                && refreshedDetailsRow.querySelector('.row-details');
-            const refreshedDetailsSummary = refreshedDetails
-                && refreshedDetails.querySelector('.row-details-summary');
+            refreshItemDetails(list, active === document.body ? pendingRowFocus : active);
             if (itemId) {
                 const row = list.querySelector(`[data-unit-ids~="${itemId}"]`)
                     || (sourceRow && list.querySelector(
@@ -798,17 +526,18 @@ async function refreshShoppingListRows() {
                     ));
                 const control = row && (
                     (controlSelector && row.querySelector(`${controlSelector}:not(:disabled)`))
-                    || (detailsWereOpen && refreshedDetailsSummary)
                     || row.querySelector('button:not(:disabled)')
                 );
                 if (control && !control.disabled) {
                     control.focus({preventScroll: true});
                 }
+            } else if (detailsFocused && sourceRow) {
+                const row = list.querySelector(`[data-product-id="${sourceRow.dataset.productId}"]`);
+                const control = row && row.querySelector('[data-item-details]');
+                if (control) {
+                    control.focus({preventScroll: true});
+                }
             }
-            if (detailsSummary && refreshedDetailsSummary) {
-                refreshedDetailsSummary.focus({preventScroll: true});
-            }
-            resumeRestoredRowDetails(restoredDetails);
             pendingRowFocus = null;
             if (data.show_completion_suggestion) {
                 showListCompleteModal();
@@ -825,7 +554,39 @@ async function refreshShoppingListRows() {
 let finalUnitId = null;
 function showFinalUnitModal(itemId) {
     finalUnitId = itemId;
+    if (openItemDetailsProductId !== null) {
+        document.getElementById('itemDetailsFinalConfirmation').hidden = false;
+        document.getElementById('keep-item-details-unit').focus();
+        return;
+    }
     getBootstrapInstance(bootstrap.Modal, document.getElementById('finalUnitModal')).show();
+}
+const itemDetailsModal = document.getElementById('itemDetailsModal');
+if (itemDetailsModal) {
+    itemDetailsModal.addEventListener('hidden.bs.modal', function() {
+        const list = document.getElementById('shopping_list');
+        const row = list.querySelector(`[data-product-id="${openItemDetailsProductId}"]`);
+        const button = row && row.querySelector('[data-item-details]');
+        openItemDetailsProductId = null;
+        finalUnitId = null;
+        document.getElementById('itemDetailsFinalConfirmation').hidden = true;
+        (button && button.getClientRects().length ? button : list).focus({preventScroll: true});
+    });
+    document.getElementById('keep-item-details-unit').addEventListener('click', function() {
+        finalUnitId = null;
+        document.getElementById('itemDetailsFinalConfirmation').hidden = true;
+        refreshShoppingListRows();
+    });
+    document.getElementById('confirm-item-details-final-unit').addEventListener('click', function() {
+        if (finalUnitId === null) {
+            return;
+        }
+        const itemId = finalUnitId;
+        finalUnitId = null;
+        document.getElementById('itemDetailsFinalConfirmation').hidden = true;
+        updateForm(itemId, 'cancel_final_unit');
+        submitForm();
+    });
 }
 const finalUnitModal = document.getElementById('finalUnitModal');
 if (finalUnitModal) {
@@ -847,6 +608,16 @@ if (finalUnitModal) {
 }
 
 document.addEventListener('click', function(event) {
+    const detailsButton = event.target.closest('[data-item-details]');
+    if (detailsButton) {
+        const row = detailsButton.closest('li[data-product-id]');
+        openItemDetailsProductId = row.dataset.productId;
+        document.getElementById('itemDetailsBasketNotice').textContent = '';
+        document.getElementById('itemDetailsCompleteNotice').textContent = '';
+        refreshItemDetails(document.getElementById('shopping_list'), null);
+        getBootstrapInstance(bootstrap.Modal, itemDetailsModal).show();
+        return;
+    }
     const button = event.target.closest('[data-basket-action]');
     if (!button || button.disabled) {
         return;
@@ -858,6 +629,12 @@ document.addEventListener('click', function(event) {
 });
 
 function showBasketBoughtModal(buyerDisplayName, itemCount) {
+    if (openItemDetailsProductId !== null) {
+        const notice = document.getElementById('itemDetailsBasketNotice');
+        const message = itemCount === 1 ? notice.dataset.one : notice.dataset.many;
+        notice.textContent = message.replace('{name}', buyerDisplayName).replace('{count}', itemCount);
+        return;
+    }
     const modalElement = document.getElementById('basketBoughtModal');
     const modalBody = document.getElementById('basketBoughtModalBody');
     if (!modalElement || !modalBody) {
@@ -867,6 +644,34 @@ function showBasketBoughtModal(buyerDisplayName, itemCount) {
     const itemWord = itemCount === 1 ? 'item' : 'items';
     modalBody.textContent = `${buyerDisplayName} bought ${itemCount} ${itemWord}.`; // eslint-disable-line
     getBootstrapInstance(bootstrap.Modal, modalElement).show();
+}
+
+let extraUnitId = null;
+function showExtraUnitModal(data) {
+    extraUnitId = data.item_id;
+    const description = document.getElementById('extraUnitModalDescription');
+    const template = data.required === 1 ? description.dataset.singular : description.dataset.plural;
+    description.textContent = template.replace('{count}', data.required).replace('{name}', data.product_name);
+    document.getElementById('confirm-extra-unit').disabled = false;
+    getBootstrapInstance(bootstrap.Modal, document.getElementById('extraUnitModal')).show();
+}
+const extraUnitModal = document.getElementById('extraUnitModal');
+if (extraUnitModal) {
+    extraUnitModal.addEventListener('hidden.bs.modal', function() {
+        extraUnitId = null;
+        refreshShoppingListRows();
+    });
+    document.getElementById('confirm-extra-unit').addEventListener('click', function() {
+        if (extraUnitId === null) {
+            return;
+        }
+        const itemId = extraUnitId;
+        extraUnitId = null;
+        this.disabled = true;
+        getBootstrapInstance(bootstrap.Modal, extraUnitModal).hide();
+        updateForm(itemId, 'confirm_extra_to_basket');
+        submitForm();
+    });
 }
 
 // Updates (or hides) a product catalogue row's quantity breakdown.
@@ -902,6 +707,11 @@ function showListCompleteModal() {
         return;
     }
     listCompleteModalHandled = true;
+    if (openItemDetailsProductId !== null) {
+        const notice = document.getElementById('itemDetailsCompleteNotice');
+        notice.textContent = notice.dataset.message;
+        return;
+    }
     getBootstrapInstance(bootstrap.Modal, modalEl).show();
 }
 

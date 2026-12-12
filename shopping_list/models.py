@@ -805,6 +805,8 @@ class ListItem(models.Model):
         blank=True,
     )
     quantity_required = models.IntegerField(default=1)
+    # Extras are still individual units, but do not increase the request.
+    is_extra = models.BooleanField(default=False)
     quantity_bought = models.IntegerField(default=0)
     shop_bought = models.ForeignKey(
         Shop,

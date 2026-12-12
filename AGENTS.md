@@ -37,10 +37,15 @@
 >   call in the action sequence for any such turn - the same kind of
 >   required step as running a test, never an optional afterthought
 >   folded into other work.
+> - Start every report with a title that includes the name of the
+>   project being worked on.
 > - Finalise the report text FIRST, then immediately issue one dedicated
 >   `Set-Clipboard` call with that exact text as the literal next tool
 >   call - not bundled with, or justified as already covered by, an
 >   earlier unrelated tool call in the same turn.
+> - End every report with the line "This report is on the clipboard."
+>   Use it only after confirming the copy; if the copy cannot be
+>   confirmed, say so on the final line instead.
 > - Before ending any turn that contains such a report, explicitly
 >   re-read what you are about to send and ask "did I already run
 >   Set-Clipboard on this exact content, as its own tool call, in this

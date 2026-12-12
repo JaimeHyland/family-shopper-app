@@ -81,59 +81,63 @@ span.in-basket-text a {
     min-width: 0;
 }
 
-.quantity-ring {
-    display: inline-flex;
-    flex: 0 0 2.75rem;
-    width: 2.75rem;
-    height: 2.75rem;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid #adb5bd;
-    border-radius: 50%;
-    color: inherit;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
+.shopping-list-action .btn {
+    max-width: 100%;
 }
 
-.quantity-ring--partial {
-    border-color: #ffc107;
+@media (max-width: 575.98px) and (orientation: portrait) {
+    .shopping-list-action {
+        text-align: center;
+    }
 }
 
-.quantity-ring--complete {
-    border-color: #198754;
-}
-
-.unit-attributions,
-.unit-breakdown {
+.unit-attributions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem 0.75rem;
 }
 
-.row-details {
-    flex-shrink: 0;
+.unit-breakdown {
+    width: 100%;
 }
 
-.row-details[open] {
-    flex-basis: 100%;
+.unit-breakdown th,
+.unit-breakdown td {
+    padding: 0.25rem 0.5rem;
 }
 
-.row-details-summary {
+.unit-breakdown th {
+    text-align: left;
+}
+
+.unit-breakdown td {
+    text-align: right;
+}
+
+@media (min-width: 576px) {
+    .unit-breakdown th,
+    .unit-breakdown td {
+        text-align: center;
+    }
+
+    .unit-breakdown tbody {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .unit-breakdown tr {
+        display: flex;
+        flex-direction: column;
+    }
+}
+
+.item-details-trigger {
+    color: #004225;
+    min-width: 44px;
     min-height: 44px;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    cursor: pointer;
-    font-weight: 600;
-}
-
-.row-details-countdown {
-    color: #6c757d;
-    font-size: 0.875em;
-    font-weight: 400;
-}
-
-.row-details-content {
-    padding-top: 0.25rem;
+    justify-content: center;
 }
 
 .basket-controls {
@@ -141,8 +145,124 @@ span.in-basket-text a {
     margin-top: 0.5rem;
 }
 
-.basket-primary {
+#itemDetailsModal .btn:not(.btn-close) {
+    min-width: 44px;
     min-height: 44px;
+}
+
+.basket-primary {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.basket-primary-placeholder {
+    flex: 0 0 44px;
+    height: 44px;
+}
+
+.basket-action-art {
+    position: relative;
+    display: inline-block;
+    width: 1.5rem;
+    height: 1.65rem;
+}
+
+.basket-action-arrow {
+    position: absolute;
+    top: 0;
+    left: 0.43rem;
+    font-size: 0.75rem;
+}
+
+.basket-action-basket {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    font-size: 1.25rem;
+}
+
+.basket-status-slot {
+    display: inline-flex;
+    flex: 0 0 2rem;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+}
+
+.icon-tooltip {
+    position: relative;
+}
+
+.icon-tooltip:focus-visible::before {
+    content: attr(title);
+    position: absolute;
+    z-index: 20;
+    bottom: calc(100% + 0.35rem);
+    right: 0;
+    width: max-content;
+    max-width: min(18rem, 80vw);
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.25rem;
+    background: #212529;
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.3;
+    white-space: normal;
+    text-align: center;
+    pointer-events: none;
+}
+
+.btn.basket-primary--none,
+.btn.basket-primary--none:hover,
+.btn.basket-primary--none:focus {
+    color: #173d29;
+    background-color: #e4f3e8;
+    border-color: #a9d2b6;
+}
+
+.btn.basket-primary--partial,
+.btn.basket-primary--partial:hover,
+.btn.basket-primary--partial:focus {
+    color: #173d29;
+    background-color: #bce2c8;
+    border-color: #86bf99;
+}
+
+.basket-status-icon {
+    color: #198754;
+    font-size: 1.15rem;
+}
+
+.basket-status-icon--basket {
+    position: relative;
+}
+
+.basket-status-icon--basket::after {
+    content: "";
+    position: absolute;
+    width: 0.3rem;
+    height: 0.3rem;
+    left: 0.48rem;
+    top: 0.44rem;
+    background: #e6a62e;
+    border-radius: 1px;
+}
+
+.modal-basket-status {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-basket-status--full .basket-status-icon--basket::after {
+    box-shadow: -0.3rem 0 #e6a62e, 0.3rem 0 #e6a62e, 0 -0.25rem #e6a62e;
 }
 
 .nav-link.active {
@@ -230,6 +350,12 @@ a.custom-link.text-muted {
     min-width: 44px;
     min-height: 44px;
     padding: 0.25rem 0.5rem;
+}
+
+#itemDetailsModal .basket-controls svg {
+    width: 22px;
+    height: 22px;
+    vertical-align: middle;
 }
 
 .basket-controls {
