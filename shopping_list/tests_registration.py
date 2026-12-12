@@ -716,6 +716,64 @@ class FamilyChooserAccessTests(TestCase):
         self.assertIn(reverse("logged_out_homepage"), response["Location"])
         self.assertIn("next=", response["Location"])
 
+    def test_no_memberships_keeps_no_family_flow(self):
+        user = User.objects.create_user(username="chooser_no_family")
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("family_chooser"))
+
+        self.assertContains(response, "No family membership")
+        self.assertContains(response, "does not currently belong to any family")
+        self.assertContains(response, "Log out")
+        self.assertNotContains(response, "You belong to more than one family.")
+
+    def test_one_membership_shows_its_family_in_each_language(self):
+        user = User.objects.create_user(username="chooser_one_family")
+        other_user = User.objects.create_user(username="chooser_other_user")
+        family = Family.objects.create(name="A & B")
+        other_family = Family.objects.create(name="Other family")
+        FamilyMembership.objects.create(
+            family=family, user=user, display_name="Member",
+        )
+        FamilyMembership.objects.create(
+            family=other_family, user=other_user, display_name="Other",
+        )
+        self.client.force_login(user)
+
+        for language, message in (
+            ("en", "Your family is A &amp; B."),
+            ("de", "Deine Familie ist A &amp; B."),
+            ("es", "Tu familia es A &amp; B."),
+        ):
+            with self.subTest(language=language):
+                response = self.client.get(
+                    reverse("family_chooser"), HTTP_ACCEPT_LANGUAGE=language,
+                )
+                self.assertContains(response, message)
+                self.assertNotContains(response, "Other family")
+
+    def test_multiple_memberships_show_plural_message_in_each_language(self):
+        user = User.objects.create_user(username="chooser_two_families")
+        for name in ("Family One", "Family Two"):
+            family = Family.objects.create(name=name)
+            FamilyMembership.objects.create(
+                family=family, user=user, display_name="Member",
+            )
+        self.client.force_login(user)
+
+        for language, message in (
+            ("en", "You belong to more than one family."),
+            ("de", "Du gehörst zu mehr als einer Familie."),
+            ("es", "Perteneces a más de una familia."),
+        ):
+            with self.subTest(language=language):
+                response = self.client.get(
+                    reverse("family_chooser"), HTTP_ACCEPT_LANGUAGE=language,
+                )
+                self.assertContains(response, message)
+                self.assertContains(response, "Family One")
+                self.assertContains(response, "Family Two")
+
 
 class RegistrationCompletionViewTests(TestCase):
     def _request_registration(self, email="complete@example.com", family_name="Complete Family"): # noqa
