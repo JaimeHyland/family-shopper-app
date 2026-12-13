@@ -10,6 +10,7 @@
   "product_detail.default_quantity": "Standardmenge",
   "product_detail.default_unit": "Standardeinheit",
   "product_detail.default_shop": "Standardgeschäft",
+  "product_detail.no_default_shop": "Kein Standardgeschäft",
   "product_detail.preferred_shop": "Bevorzugtes Geschäft",
   "product_detail.notes": "Notizen",
   "product_detail.save": "Änderungen speichern",

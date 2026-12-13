@@ -95,3 +95,7 @@ clear the list and check that both tabs show only the replacement list.
    unit to the list: removal becomes available again on both pages. Check
    EN/DE/ES labels and race a confirmed last-unit removal against another
    shopper's basket action; only one action may succeed.
+7. Create a product with "No default shop", then clear the shop on an
+   existing product that is not on the current list. Add each to Shopping
+   List and group by shop: both appear under "No shop set". Check the blank
+   option in EN/DE/ES.

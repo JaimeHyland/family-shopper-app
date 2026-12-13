@@ -122,10 +122,11 @@
           </div>
         
           <div class="mb-3">
-            <label for="default_shop" class="form-label">Default shop</label>
-            <select class="form-select" id="default_shop" name="default_shop" required>
+            <label for="default_shop" class="form-label">{% t 'product_detail.default_shop' %}</label>
+            <select class="form-select" id="default_shop" name="default_shop">
+              <option value="">{% t 'product_detail.no_default_shop' %}</option>
               {% for shop in shops %}
-                <option value="{{ shop.id }}" {% if shop.shop_name == 'REWE Hermann-Hesse-Str' %}selected{% endif %}>
+                <option value="{{ shop.id }}">
                   {{ shop.shop_name }}
                 </option>
               {% endfor %}

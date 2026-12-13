@@ -10,6 +10,7 @@
   "product_detail.default_quantity": "Cantidad predeterminada",
   "product_detail.default_unit": "Unidad predeterminada",
   "product_detail.default_shop": "Tienda predeterminada",
+  "product_detail.no_default_shop": "Sin tienda predeterminada",
   "product_detail.preferred_shop": "Tienda preferida",
   "product_detail.notes": "Notas",
   "product_detail.save": "Guardar cambios",

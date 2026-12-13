@@ -157,6 +157,99 @@ class ProductDetailLayoutTests(TwoFamilyTestCase):
         self.assertNotContains(response, self.url_a("product_delete", slug=self.product_a.slug))
 
 
+class OptionalProductShopTests(TwoFamilyTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin_a)
+        self.product_data = {
+            "product_name": "No Shop Product",
+            "category": self.category_a.pk,
+            "default_quantity": 1,
+            "default_unit": "item",
+        }
+
+    def test_create_without_shop_and_add_to_list_grouped_by_shop(self):
+        response = self.client.post(self.url_a("add_product"), self.product_data)
+        self.assertRedirects(response, self.url_a("product_list"))
+        product = Product.objects.get(family=self.family_a, product_name="No Shop Product")
+        self.assertIsNone(product.default_shop_id)
+        self.client.post(self.url_a("add_to_shopping_list"), {
+            "selected-products": [product.pk],
+        })
+        item = ListItem.objects.get(family=self.family_a, product=product)
+        self.assertIsNone(item.preferred_shop_id)
+        response = self.client.get(self.url_a("shopping_list"), {"group_by": "shop"})
+        group = next(group for group in response.context["grouped_shopping_list"]
+                     if group["label"] == "No shop set")
+        self.assertIn(product.pk, [row.product_id for row in group["items"]])
+        self.assertContains(response, "No Shop Product")
+
+    def test_clear_existing_default_shop(self):
+        data = {
+            **self.product_data,
+            "product_name": self.product_a.product_name,
+            "default_shop": "",
+        }
+        response = self.client.post(
+            self.url_a("product_detail", slug=self.product_a.slug), data,
+        )
+        self.assertRedirects(response, self.url_a("product_list"))
+        self.product_a.refresh_from_db()
+        self.assertIsNone(self.product_a.default_shop_id)
+
+    def test_other_familys_shop_is_rejected_on_create_and_edit(self):
+        data = {**self.product_data, "default_shop": self.shop_b.pk}
+        form = ProductForm(data, family=self.family_a)
+        self.assertFalse(form.is_valid())
+        self.assertIn("default_shop", form.errors)
+        self.client.post(self.url_a("add_product"), data)
+        self.assertFalse(Product.objects.filter(
+            family=self.family_a, product_name=data["product_name"],
+        ).exists())
+        data["product_name"] = self.product_a.product_name
+        response = self.client.post(
+            self.url_a("product_detail", slug=self.product_a.slug), data,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.product_a.refresh_from_db()
+        self.assertEqual(self.product_a.default_shop_id, self.shop_a.pk)
+
+    def test_blank_shop_option_is_localized_on_create_and_edit(self):
+        from html import escape
+        from .templatetags.i18n_json import _load_catalog
+
+        for language in ("en", "de", "es"):
+            label = escape(_load_catalog(language)["product_detail.no_default_shop"])
+            create = self.client.get(
+                self.url_a("product_list"), HTTP_ACCEPT_LANGUAGE=language,
+            ).content.decode()
+            select = create.split('<select class="form-select" id="default_shop"', 1)[1]
+            select = select.split("</select>", 1)[0]
+            self.assertNotIn("required", select.split(">", 1)[0])
+            self.assertIn(f'<option value="">{label}</option>', select)
+            self.assertNotIn("selected", select)
+            detail = self.client.get(
+                self.url_a("product_detail", slug=self.product_a.slug),
+                HTTP_ACCEPT_LANGUAGE=language,
+            )
+            self.assertFalse(detail.context["form"].fields["default_shop"].required)
+            self.assertContains(detail, f'<option value="">{label}</option>')
+
+        self.product_a.default_shop = None
+        self.product_a.save()
+        detail = self.client.get(
+            self.url_a("product_detail", slug=self.product_a.slug),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertContains(detail, '<option value="" selected>No default shop</option>')
+        self.client.force_login(self.member_a)
+        detail = self.client.get(
+            self.url_a("product_detail", slug=self.product_a.slug),
+            HTTP_ACCEPT_LANGUAGE="de",
+        )
+        self.assertContains(detail, _load_catalog("de")["product_detail.no_default_shop"])
+
+
 class FamilyIsolationOnReadsTests(TwoFamilyTestCase):
     def test_shopping_list_only_shows_own_family_items(self):
         self.client.login(username="member_a", password="pass1234")

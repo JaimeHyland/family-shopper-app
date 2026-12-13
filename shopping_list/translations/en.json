@@ -10,6 +10,7 @@
   "product_detail.default_quantity": "Default quantity",
   "product_detail.default_unit": "Default unit",
   "product_detail.default_shop": "Default shop",
+  "product_detail.no_default_shop": "No default shop",
   "product_detail.preferred_shop": "Preferred shop",
   "product_detail.notes": "Notes",
   "product_detail.save": "Save Changes",
