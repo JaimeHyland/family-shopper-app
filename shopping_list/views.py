@@ -21,7 +21,7 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.contrib.auth.decorators import login_required
 from django.db import transaction, IntegrityError
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Min, Q
 from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
@@ -118,6 +118,8 @@ def aggregate_unit_rows(items, family, remaining_by_product=None):
     rows = {}
     remaining = {}
     for item in items:
+        if item.cancelled:
+            item.state = 'cancelled'
         if item.state == 'ordinary' and item.put_in_basket_by_id is None:
             remaining[item.product_id] = remaining.get(item.product_id, 0) + 1
         key = (item.product_id, item.state,
@@ -134,8 +136,7 @@ def aggregate_unit_rows(items, family, remaining_by_product=None):
             rows[key] = row
         row = rows[key]
         row.unit_count += 1
-        if not item.is_extra:
-            row.required_count += 1
+        row.required_count += 1
         row.unit_ids.append(item.pk)
         for field, names in row.attribution_names.items():
             name = getattr(item, field)
@@ -210,11 +211,13 @@ def aggregate_product_rows(
             progress = {
                 'required': visible_required,
                 'basket': row.basket_count,
+                'basket_owners': len(row.basket_groups),
                 'bought': row.bought_count,
             }
         row.required_quantity = progress['required']
         row.covered_quantity = progress['basket'] + progress['bought']
         row.progress_basket_count = progress['basket']
+        row.progress_basket_owner_count = progress['basket_owners']
         row.progress_bought_count = progress['bought']
         row.outstanding_quantity = max(0, row.required_quantity - row.covered_quantity)
         row.bought_only = (
@@ -233,7 +236,7 @@ def aggregate_product_rows(
             'cancelled' if row.all_cancelled else
             'in_basket' if not ordinary and row.basket_groups else 'ordinary'
         )
-        add_sources = ordinary + row.basket_groups
+        add_sources = ordinary + row.basket_groups + row.bought_groups
         row.add_unit_id = add_sources[0].pk if add_sources else None
         row.remove_unit_id = eligible[0].pk if eligible else None
         row.put_in_basket_id = (
@@ -339,12 +342,16 @@ def broadcast_product_list_status(family, product, user):
                 'type': 'product_list_status',
                 'product_id': product.id,
                 'on_list_quantity': status.get('on_list_quantity'),
+                'list_required_quantity': status.get('list_required_quantity', 0),
                 'list_total_quantity': status.get('list_total_quantity', 0),
                 'list_unbasketed_quantity': status.get(
                     'list_unbasketed_quantity', 0,
                 ),
                 'list_basket_quantity': status.get('list_basket_quantity', 0),
+                'list_basket_owner_count': status.get('list_basket_owner_count', 0),
                 'list_bought_quantity': status.get('list_bought_quantity', 0),
+                'list_anchor_item_id': status.get('list_anchor_item_id'),
+                'list_removable_item_id': status.get('list_removable_item_id'),
                 'user': user.get_username(),
             }
         )
@@ -481,36 +488,18 @@ def _active_list_items(family):
     )
 
 
-def _get_active_list_item_for_product(family, product, for_update=False):
-    queryset = _active_list_items(family).filter(product=product)
+def _get_open_list_item_for_product(family, product, for_update=False):
+    queryset = ListItem.objects.filter(
+        family=family, product=product, current=True, cancelled=False,
+        shopping_list__status=ShoppingList.Status.OPEN,
+    )
     if for_update:
         queryset = queryset.select_for_update()
     return queryset.first()
 
 
-def _get_active_quantities_for_products(family, product_ids):
-    """Maps product_id -> aggregate active quantity, using exactly the
-    same "active" rule as _get_active_list_item_for_product. Summed
-    rather than read from a single row, so a product that somehow has
-    more than one active row (the application-level duplicate check
-    doesn't enforce this at the database level) still gets a correct,
-    non-misleading total rather than an arbitrary single row's figure.
-    Products with no active rows are simply absent from the result.
-    """
-    if not product_ids:
-        return {}
-    rows = _active_list_items(family).filter(
-        product_id__in=product_ids,
-    ).values('product_id').annotate(total=Sum('quantity_required'))
-    return {row['product_id']: row['total'] for row in rows}
-
-
 def _get_product_list_status(family, product_ids):
-    """Count persisted units on the open list, with bought taking precedence.
-
-    Cancelled units remain on the list, as in the existing catalogue
-    indicator; they count as unbasketed rather than disappearing.
-    """
+    """Count non-cancelled units on the open list, including historical extras."""
     if not product_ids:
         return {}
     rows = ListItem.objects.filter(
@@ -518,22 +507,40 @@ def _get_product_list_status(family, product_ids):
         shopping_list__status=ShoppingList.Status.OPEN,
         product_id__in=product_ids,
     ).order_by().values('product_id').annotate(
-        list_total_quantity=Count('pk'),
+        list_total_quantity=Count('pk', filter=Q(cancelled=False)),
         list_basket_quantity=Count(
             'pk', filter=Q(
                 date_bought__isnull=True, cancelled=False, in_basket=True,
             ),
         ),
+        list_basket_owner_count=Count(
+            'put_in_basket_by', distinct=True, filter=Q(
+                date_bought__isnull=True, cancelled=False, in_basket=True,
+            ),
+        ),
+        unattributed_basket_quantity=Count(
+            'pk', filter=Q(
+                date_bought__isnull=True, cancelled=False, in_basket=True,
+                put_in_basket_by__isnull=True,
+            ),
+        ),
         list_bought_quantity=Count(
-            'pk', filter=Q(date_bought__isnull=False),
+            'pk', filter=Q(cancelled=False, date_bought__isnull=False),
+        ),
+        list_anchor_item_id=Min('pk', filter=Q(cancelled=False)),
+        list_removable_item_id=Min(
+            'pk', filter=Q(cancelled=False, date_bought__isnull=True,
+                           in_basket=False, put_in_basket_by__isnull=True),
         ),
     )
     statuses = {}
     for row in rows:
+        row['list_basket_owner_count'] += bool(row.pop('unattributed_basket_quantity'))
         total = row['list_total_quantity']
         bought = row['list_bought_quantity']
-        row['list_unbasketed_quantity'] = (
-            total - bought - row['list_basket_quantity']
+        row['list_required_quantity'] = total
+        row['list_unbasketed_quantity'] = max(
+            0, total - bought - row['list_basket_quantity'],
         )
         # Preserve the active-quantity contract for existing consumers.
         row['on_list_quantity'] = total - bought or None
@@ -555,6 +562,7 @@ def _annotate_products_with_list_status(products, family):
         )
         product.list_basket_quantity = status.get('list_basket_quantity', 0)
         product.list_bought_quantity = status.get('list_bought_quantity', 0)
+        product.list_removable_item_id = status.get('list_removable_item_id')
     return products
 
 
@@ -578,7 +586,7 @@ def get_pending_duplicate_conflicts(request):
             id=entry.get('product_id'), family=request.family,
         ).first()
         existing_item = (
-            _get_active_list_item_for_product(request.family, product)
+            _get_open_list_item_for_product(request.family, product)
             if product else None
         )
         if product is None or existing_item is None:
@@ -587,17 +595,18 @@ def get_pending_duplicate_conflicts(request):
             changed = True
             continue
 
-        still_pending.append(entry)
-        # The aggregate (not just existing_item's own quantity_required)
-        # is shown, so the prompt can never understate what's already
-        # requested if more than one active row somehow exists.
-        on_list_quantity = _get_active_quantities_for_products(
+        status = _get_product_list_status(
             request.family, [product.id],
         ).get(product.id)
+        if status is None:
+            changed = True
+            continue
+        still_pending.append(entry)
         conflicts.append({
             'product': product,
             'existing_item': existing_item,
-            'on_list_quantity': on_list_quantity,
+            'on_list_quantity': status['list_required_quantity'],
+            'status': status,
         })
 
     if changed:
@@ -893,17 +902,19 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
         ).values('product_id').annotate(total=Count('pk')).values_list(
             'product_id', 'total',
         ))
+        product_ids = ListItem.objects.filter(
+            family=request.family, current=True, shopping_list=open_list,
+        ).values_list('product_id', flat=True).distinct()
         progress_by_product = {
-            entry['product_id']: entry
-            for entry in ListItem.objects.filter(
-                family=request.family, current=True, shopping_list=open_list,
-            ).filter(
-                Q(cancelled=False) | Q(date_bought__isnull=False),
-            ).values('product_id').annotate(
-                required=Count('pk', filter=Q(is_extra=False)),
-                basket=Count('pk', filter=Q(in_basket=True, date_bought__isnull=True)),
-                bought=Count('pk', filter=Q(date_bought__isnull=False)),
-            )
+            product_id: {
+                'required': status['list_total_quantity'],
+                'basket': status['list_basket_quantity'],
+                'basket_owners': status['list_basket_owner_count'],
+                'bought': status['list_bought_quantity'],
+            }
+            for product_id, status in _get_product_list_status(
+                request.family, list(product_ids),
+            ).items()
         }
         shopping_list = ListItem.objects.filter(
             family=request.family, current=True, shopping_list=open_list,
@@ -928,6 +939,7 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
             family=request.family,
             shopping_list=open_list,
             current=True,
+            cancelled=False,
             date_bought__isnull=False,
         ).count()
 
@@ -1041,7 +1053,7 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
                 "no longer be changed."
             )
         if item.date_bought is not None and action not in (
-            'add_to_basket', 'confirm_extra_to_basket',
+            'add_unit', 'add_to_basket', 'confirm_extra_to_basket',
         ):
             return self._conflict(
                 item, request, "This item has already been bought.",
@@ -1093,37 +1105,21 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
                         'ok': False, 'confirmation_required': True,
                         'item_id': item.pk,
                     }, status=409)
-                # Preserve the final unit using the normal cancellation
-                # lifecycle and attribution below, rather than deleting it.
+                # Preserve the final unit through the cancellation lifecycle.
                 action = 'cancel'
             elif action == 'cancel_final_unit':
                 return self._conflict(item, request, "The unbasketed quantity has changed.")
             else:
-                product = item.product
-                item.delete()
-                transaction.on_commit(
-                    lambda: broadcast_product_list_status(
-                        request.family, product, request.user,
-                    ),
-                )
-                transaction.on_commit(
-                    lambda: _check_and_broadcast_list_completion(request.family),
-                )
-                return JsonResponse({'ok': True})
+                action = 'cancel'
 
         if action in ('add_to_basket', 'confirm_extra_to_basket'):
             # The displayed row is an anchor, not a quantity counter.
             # Under the family lock, choose exactly one eligible unit.
             if item.cancelled and item.date_bought is None:
                 return HttpResponseBadRequest("Cannot put a cancelled unit in a basket.")
-            units = ListItem.objects.filter(
-                family=request.family, shopping_list=item.shopping_list,
-                product_id=item.product_id, current=True,
-            ).filter(Q(cancelled=False) | Q(date_bought__isnull=False))
-            required = units.filter(is_extra=False).count()
-            covered = units.filter(
-                Q(date_bought__isnull=False) | Q(in_basket=True),
-            ).count()
+            status = _get_product_list_status(request.family, [item.product_id])[item.product_id]
+            required = status['list_total_quantity']
+            covered = status['list_basket_quantity'] + status['list_bought_quantity']
             if not required:
                 return HttpResponseBadRequest("No required units remain.")
             if covered >= required and action != 'confirm_extra_to_basket':
@@ -1138,16 +1134,14 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
                 date_bought__isnull=True, cancelled=False, in_basket=False,
                 put_in_basket_by__isnull=True,
             ).order_by('pk').first()
-            if eligible is None:
-                if covered < required:
-                    return self._conflict(
-                        item, request, "No eligible units remain outside baskets.",
-                    )
+            if covered >= required:
                 eligible = _add_requested_unit(request, item)
-                eligible.is_extra = True
-                eligible.save(update_fields=['is_extra'])
                 transaction.on_commit(
                     lambda: broadcast_list_item_added(eligible, request.user),
+                )
+            elif eligible is None:
+                return self._conflict(
+                    item, request, "No eligible units remain outside baskets.",
                 )
             item = eligible
 
@@ -1190,7 +1184,10 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
         transaction.on_commit(
             lambda: broadcast_list_item_update(item, request.user),
         )
-        if action in ('add_to_basket', 'confirm_extra_to_basket', 'remove_from_basket'):
+        if action in (
+            'add_to_basket', 'confirm_extra_to_basket', 'remove_from_basket',
+            'cancel', 'uncancel',
+        ):
             transaction.on_commit(
                 lambda: broadcast_product_list_status(
                     request.family, item.product, request.user,
@@ -1682,7 +1679,7 @@ class AddToShoppingListView(FamilyMembershipRequiredMixin, View):
                 product = Product.objects.select_for_update().get(
                     pk=product.pk,
                 )
-                existing_item = _get_active_list_item_for_product(
+                existing_item = _get_open_list_item_for_product(
                     request.family, product,
                 )
                 if existing_item is not None:
@@ -1732,7 +1729,7 @@ class ResolveShoppingListDuplicateView(FamilyMembershipRequiredMixin, View):
                 product = get_object_or_404(
                     Product, pk=product_id, family=request.family,
                 )
-                existing_item = _get_active_list_item_for_product(
+                existing_item = _get_open_list_item_for_product(
                     request.family, product, for_update=True,
                 )
 
@@ -1844,9 +1841,9 @@ class DismissShoppingListDuplicateView(FamilyMembershipRequiredMixin, View):
     making any change to the shopping list."""
 
     def post(self, request, *args, **kwargs):
-        raw_product_id = request.POST.get('product_id', '')
-        if raw_product_id.isdigit():
-            _clear_pending_duplicate(request, int(raw_product_id))
+        for raw_product_id in request.POST.getlist('product_id'):
+            if raw_product_id.isdigit():
+                _clear_pending_duplicate(request, int(raw_product_id))
         return redirect(
             'product_list', family_slug=request.family.slug,
         )

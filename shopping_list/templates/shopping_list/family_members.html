@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n_json %}
 
 {% block content %}
 <div class="container py-3">
@@ -15,7 +16,7 @@
   </p>
 
   <p>
-    <a href="{% url 'invite_member' family_slug=request.family.slug %}" class="btn btn-sm btn-outline-primary">Invite a member</a> {# noqa #}
+    <a href="{% url 'invite_member' family_slug=request.family.slug %}" class="btn btn-sm btn-outline-primary icon-tooltip tooltip-start" title="{% t 'tooltip.invite_member' %}">Invite a member</a> {# noqa #}
   </p>
 
   {% for row in rows %}
@@ -109,7 +110,7 @@
         </div>
 
         <div class="col-12">
-          <button type="submit" class="btn btn-sm btn-primary">Save</button>
+          <button type="submit" class="btn btn-sm btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_member' %}">Save</button>
         </div>
       </form>
 
@@ -117,7 +118,7 @@
         {% csrf_token %}
         <input type="hidden" name="membership_id" value="{{ row.membership.pk }}">
         <input type="hidden" name="action" value="remove">
-        <button type="submit" class="btn btn-sm btn-outline-danger">Remove from family</button>
+        <button type="submit" class="btn btn-sm btn-outline-danger icon-tooltip tooltip-start" title="{% t 'tooltip.remove_member' %}">Remove from family</button>
       </form>
     </div>
   </div>

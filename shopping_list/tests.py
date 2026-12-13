@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connections, transaction
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.shortcuts import resolve_url
 from django.utils import timezone
@@ -128,6 +128,126 @@ class TwoFamilyFixtureMixin:
 
 class TwoFamilyTestCase(TwoFamilyFixtureMixin, TestCase):
     pass
+
+
+class ProductDetailLayoutTests(TwoFamilyTestCase):
+    def test_admin_can_access_existing_fields_and_actions(self):
+        self.client.force_login(self.admin_a)
+        response = self.client.get(
+            self.url_a("product_detail", slug=self.product_a.slug),
+        )
+        self.assertContains(response, "<h1", status_code=200)
+        self.assertContains(response, self.product_a.product_name)
+        for field in ("product_name", "category", "default_quantity",
+                      "default_unit", "default_shop", "notes"):
+            self.assertContains(response, f'name="{field}"')
+        self.assertContains(response, 'form="product-detail-form"')
+        self.assertContains(
+            response, self.url_a("product_delete", slug=self.product_a.slug),
+        )
+
+    def test_member_sees_product_without_edit_actions(self):
+        self.client.force_login(self.member_a)
+        response = self.client.get(
+            self.url_a("product_detail", slug=self.product_a.slug),
+        )
+        self.assertContains(response, self.product_a.product_name, status_code=200)
+        self.assertContains(response, self.category_a.category_name)
+        self.assertNotContains(response, 'id="product-detail-form"')
+        self.assertNotContains(response, self.url_a("product_delete", slug=self.product_a.slug))
+
+
+class OptionalProductShopTests(TwoFamilyTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin_a)
+        self.product_data = {
+            "product_name": "No Shop Product",
+            "category": self.category_a.pk,
+            "default_quantity": 1,
+            "default_unit": "item",
+        }
+
+    def test_create_without_shop_and_add_to_list_grouped_by_shop(self):
+        response = self.client.post(self.url_a("add_product"), self.product_data)
+        self.assertRedirects(response, self.url_a("product_list"))
+        product = Product.objects.get(family=self.family_a, product_name="No Shop Product")
+        self.assertIsNone(product.default_shop_id)
+        self.client.post(self.url_a("add_to_shopping_list"), {
+            "selected-products": [product.pk],
+        })
+        item = ListItem.objects.get(family=self.family_a, product=product)
+        self.assertIsNone(item.preferred_shop_id)
+        response = self.client.get(self.url_a("shopping_list"), {"group_by": "shop"})
+        group = next(group for group in response.context["grouped_shopping_list"]
+                     if group["label"] == "No shop set")
+        self.assertIn(product.pk, [row.product_id for row in group["items"]])
+        self.assertContains(response, "No Shop Product")
+
+    def test_clear_existing_default_shop(self):
+        data = {
+            **self.product_data,
+            "product_name": self.product_a.product_name,
+            "default_shop": "",
+        }
+        response = self.client.post(
+            self.url_a("product_detail", slug=self.product_a.slug), data,
+        )
+        self.assertRedirects(response, self.url_a("product_list"))
+        self.product_a.refresh_from_db()
+        self.assertIsNone(self.product_a.default_shop_id)
+
+    def test_other_familys_shop_is_rejected_on_create_and_edit(self):
+        data = {**self.product_data, "default_shop": self.shop_b.pk}
+        form = ProductForm(data, family=self.family_a)
+        self.assertFalse(form.is_valid())
+        self.assertIn("default_shop", form.errors)
+        self.client.post(self.url_a("add_product"), data)
+        self.assertFalse(Product.objects.filter(
+            family=self.family_a, product_name=data["product_name"],
+        ).exists())
+        data["product_name"] = self.product_a.product_name
+        response = self.client.post(
+            self.url_a("product_detail", slug=self.product_a.slug), data,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.product_a.refresh_from_db()
+        self.assertEqual(self.product_a.default_shop_id, self.shop_a.pk)
+
+    def test_blank_shop_option_is_localized_on_create_and_edit(self):
+        from html import escape
+        from .templatetags.i18n_json import _load_catalog
+
+        for language in ("en", "de", "es"):
+            label = escape(_load_catalog(language)["product_detail.no_default_shop"])
+            create = self.client.get(
+                self.url_a("product_list"), HTTP_ACCEPT_LANGUAGE=language,
+            ).content.decode()
+            select = create.split('<select class="form-select" id="default_shop"', 1)[1]
+            select = select.split("</select>", 1)[0]
+            self.assertNotIn("required", select.split(">", 1)[0])
+            self.assertIn(f'<option value="">{label}</option>', select)
+            self.assertNotIn("selected", select)
+            detail = self.client.get(
+                self.url_a("product_detail", slug=self.product_a.slug),
+                HTTP_ACCEPT_LANGUAGE=language,
+            )
+            self.assertFalse(detail.context["form"].fields["default_shop"].required)
+            self.assertContains(detail, f'<option value="">{label}</option>')
+
+        self.product_a.default_shop = None
+        self.product_a.save()
+        detail = self.client.get(
+            self.url_a("product_detail", slug=self.product_a.slug),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertContains(detail, '<option value="" selected>No default shop</option>')
+        self.client.force_login(self.member_a)
+        detail = self.client.get(
+            self.url_a("product_detail", slug=self.product_a.slug),
+            HTTP_ACCEPT_LANGUAGE="de",
+        )
+        self.assertContains(detail, _load_catalog("de")["product_detail.no_default_shop"])
 
 
 class FamilyIsolationOnReadsTests(TwoFamilyTestCase):
@@ -599,6 +719,19 @@ class BuyBasketTests(TwoFamilyTestCase):
         item.put_in_basket_by = user
         item.time_put_in_basket = timezone.now()
         item.save()
+
+    def test_buy_basket_page_shows_confirmation_before_submitting(self):
+        self._put_in_basket(self.list_item_a, self.member_a)
+        self.client.force_login(self.member_a)
+        response = self.client.get(self.url_a("shopping_list"))
+        html = response.content.decode()
+        buy_button = html[html.index('id="buy-my-basket-btn"'):].split('>', 1)[0]
+        modal = html[html.index('id="buyBasketModal"'):html.index('id="itemDetailsModal"')]
+        self.assertIn('data-bs-target="#buyBasketModal"', buy_button)
+        self.assertNotIn('onclick=', buy_button)
+        self.assertIn("Mark all items in your basket as bought?", modal)
+        self.assertIn('data-bs-dismiss="modal"', modal)
+        self.assertEqual(modal.count('onclick="confirmBuyBasket(this)"'), 1)
 
     def test_buy_basket_marks_own_basket_items_as_bought_and_empties_basket(self): # noqa
         self._put_in_basket(self.list_item_a, self.member_a)
@@ -2389,6 +2522,38 @@ class DuplicateProductPromptTests(TwoFamilyTestCase):
         self.assertEqual(conflicts[0]["product"], self.product_a)
         self.assertEqual(conflicts[0]["existing_item"], self.list_item_a)
 
+    def test_duplicate_quantity_tracks_required_units_after_list_changes(self):
+        add_test_units(self.list_item_a, 1)
+        self.client.force_login(self.member_a)
+        self.client.post(self.url_a("add_to_shopping_list"), {
+            "selected-products": [self.product_a.id],
+        })
+        response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(response.context["duplicate_conflicts"][0]["on_list_quantity"], 2)
+
+        self.client.post(self.url_a("shopping_list"), {
+            "item_id": self.list_item_a.id, "action": "add_unit",
+        })
+        response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(response.context["duplicate_conflicts"][0]["on_list_quantity"], 3)
+        product = next(p for p in response.context["product_list"] if p.id == self.product_a.id)
+        self.assertEqual(product.list_total_quantity, 3)
+
+        self.list_item_a.date_bought = timezone.now()
+        self.list_item_a.save()
+        extra = add_test_units(self.list_item_a, 1)[0]
+        extra.is_extra = True
+        extra.save()
+        response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(response.context["duplicate_conflicts"][0]["on_list_quantity"], 4)
+        status = _get_product_list_status(self.family_a, [self.product_a.id])[self.product_a.id]
+        self.assertEqual(status["list_required_quantity"], 4)
+        self.assertEqual(status["list_total_quantity"], 4)
+        with patch("shopping_list.views._get_product_list_status", return_value={}):
+            response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["duplicate_conflicts"], [])
+
     def test_increasing_quantity_creates_one_additional_unit(self):
         self.client.force_login(self.member_a)
         self.client.post(self.url_a("add_to_shopping_list"), {
@@ -2488,6 +2653,34 @@ class DuplicateProductPromptTests(TwoFamilyTestCase):
         list_response = self.client.get(self.url_a("product_list"))
         self.assertEqual(list_response.context["duplicate_conflicts"], [])
 
+    def test_close_and_x_dismiss_only_the_displayed_prompts(self):
+        self.client.force_login(self.member_a)
+        self.client.post(self.url_a("add_to_shopping_list"), {
+            "selected-products": [self.product_a.id],
+        })
+        unrelated = {"family_id": self.family_b.id, "product_id": self.product_b.id}
+        session = self.client.session
+        session["pending_shopping_list_duplicates"].append(unrelated)
+        session.save()
+
+        page = self.client.get(self.url_a("product_list")).content.decode()
+        self.assertIn('id="duplicateDismissAllForm"', page)
+        self.assertEqual(page.count('form="duplicateDismissAllForm"'), 2)
+
+        response = self.client.post(
+            self.url_a("dismiss_shopping_list_duplicate"),
+            {"product_id": [self.product_a.id]},
+        )
+
+        self.assertRedirects(response, self.url_a("product_list"))
+        self.assertEqual(
+            self.client.session["pending_shopping_list_duplicates"], [unrelated],
+        )
+        self.list_item_a.refresh_from_db()
+        self.assertEqual(self.list_item_a.quantity_required, 1)
+        list_response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(list_response.context["duplicate_conflicts"], [])
+
     def test_repeated_selection_of_the_same_product_is_consistent(self):
         self.client.force_login(self.member_a)
         for _ in range(3):
@@ -2546,9 +2739,7 @@ class DuplicateProductPromptTests(TwoFamilyTestCase):
             len(list_response.context["duplicate_conflicts"]), 1,
         )
 
-    def test_bought_item_does_not_count_as_a_duplicate(self):
-        # A product whose only ListItem has already been bought is no
-        # longer "on the active list": re-adding it is a normal add.
+    def test_bought_item_still_offers_duplicate_choice(self):
         self.list_item_a.date_bought = timezone.now()
         self.list_item_a.quantity_bought = 1
         self.list_item_a.save()
@@ -2558,13 +2749,15 @@ class DuplicateProductPromptTests(TwoFamilyTestCase):
             "selected-products": [self.product_a.id],
         })
 
-        self.assertRedirects(response, self.url_a("shopping_list"))
+        self.assertRedirects(response, self.url_a("product_list"))
+        response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(response.context["duplicate_conflicts"][0]["existing_item"], self.list_item_a)
         self.assertEqual(
             ListItem.objects.filter(
                 product=self.product_a, family=self.family_a,
                 date_bought__isnull=True,
             ).count(),
-            1,
+            0,
         )
 
     def test_cross_family_product_id_in_resolve_returns_404(self):
@@ -2722,14 +2915,35 @@ class ProductCatalogueQuantityTests(TwoFamilyTestCase):
             _get_product_list_status(self.family_a, [self.product_a.id]),
             {self.product_a.id: {
                 'on_list_quantity': 3,
+                'list_required_quantity': 4,
                 'list_total_quantity': 4,
                 'list_unbasketed_quantity': 1,
                 'list_basket_quantity': 2,
+                'list_basket_owner_count': 2,
                 'list_bought_quantity': 1,
+                'list_anchor_item_id': self.list_item_a.pk,
+                'list_removable_item_id': self.list_item_a.pk,
             }},
         )
 
-    def test_bought_takes_precedence_over_basket_and_cancelled(self):
+    def test_basket_owner_count_groups_units_by_shopper_including_unknown(self):
+        units = add_test_units(self.list_item_a, 4)
+        for unit, owner in zip(
+            [self.list_item_a, *units], [self.member_a, self.member_a, self.admin_a, None, None],
+        ):
+            unit.in_basket = True
+            unit.put_in_basket_by = owner
+            unit.save()
+        status = _get_product_list_status(self.family_a, [self.product_a.id])[self.product_a.id]
+        self.assertEqual(status['list_basket_quantity'], 5)
+        self.assertEqual(status['list_basket_owner_count'], 3)
+        units[1].cancelled = True
+        units[1].save()
+        status = _get_product_list_status(self.family_a, [self.product_a.id])[self.product_a.id]
+        self.assertEqual(status['list_basket_quantity'], 4)
+        self.assertEqual(status['list_basket_owner_count'], 2)
+
+    def test_cancelled_unit_is_excluded_even_if_bought_and_basketed(self):
         self.list_item_a.date_bought = timezone.now()
         self.list_item_a.quantity_bought = 1
         self.list_item_a.in_basket = True
@@ -2739,20 +2953,20 @@ class ProductCatalogueQuantityTests(TwoFamilyTestCase):
         status = _get_product_list_status(
             self.family_a, [self.product_a.id],
         )[self.product_a.id]
-        self.assertEqual(status['list_total_quantity'], 1)
-        self.assertEqual(status['list_bought_quantity'], 1)
+        self.assertEqual(status['list_total_quantity'], 0)
+        self.assertEqual(status['list_bought_quantity'], 0)
         self.assertEqual(status['list_basket_quantity'], 0)
         self.assertEqual(status['list_unbasketed_quantity'], 0)
         self.assertIsNone(status['on_list_quantity'])
 
-    def test_cancelled_units_remain_counted_as_unbasketed(self):
+    def test_cancelled_units_are_excluded(self):
         self.list_item_a.cancelled = True
         self.list_item_a.save()
         status = _get_product_list_status(
             self.family_a, [self.product_a.id],
         )[self.product_a.id]
-        self.assertEqual(status['list_total_quantity'], 1)
-        self.assertEqual(status['list_unbasketed_quantity'], 1)
+        self.assertEqual(status['list_total_quantity'], 0)
+        self.assertEqual(status['list_unbasketed_quantity'], 0)
 
     def test_excludes_closed_noncurrent_and_other_family_units(self):
         old_list = ShoppingList.objects.create(
@@ -2853,7 +3067,7 @@ class ProductCatalogueAddFlowTests(TwoFamilyTestCase):
             ).exists(),
         )
 
-    def test_product_not_on_list_shows_no_badge(self):
+    def test_product_not_on_list_shows_add_tooltip(self):
         new_product = Product.objects.create(
             product_name="Fresh Product", family=self.family_a,
             category=self.category_a, default_shop=self.shop_a,
@@ -2871,10 +3085,13 @@ class ProductCatalogueAddFlowTests(TwoFamilyTestCase):
         row_html = self._extract_row_html(
             response.content.decode(), new_product.id,
         )
-        self.assertIn('on-list-badge', row_html)
-        self.assertIn('d-none', row_html)
+        self.assertNotIn('on-list-badge', row_html)
+        self.assertNotIn('product-name-text fw-bold', row_html)
+        self.assertIn('Add one to the shopping list', row_html)
+        self.assertIn('product-info-link', row_html)
+        self.assertLess(row_html.index('product-info-link'), row_html.index('product-name-text'))
 
-    def test_product_on_list_shows_quantity_badge(self):
+    def test_product_on_list_shows_adjust_tooltip_without_inline_controls(self):
         self.client.force_login(self.member_a)
         response = self.client.get(self.url_a("product_list"))
 
@@ -2887,10 +3104,12 @@ class ProductCatalogueAddFlowTests(TwoFamilyTestCase):
         row_html = self._extract_row_html(
             response.content.decode(), self.product_a.id,
         )
-        self.assertIn('On the list:', row_html)
-        badge_start = row_html.index('on-list-badge')
-        badge_section = row_html[badge_start:badge_start + 200]
-        self.assertNotIn('d-none', badge_section.split('"', 1)[0])
+        self.assertIn('product-name-text fw-bold', row_html)
+        self.assertIn('View or adjust the quantity on the shopping list', row_html)
+        self.assertNotIn('on-list-badge', row_html)
+        self.assertNotIn('data-basket-action', row_html)
+        self.assertIn('product-info-link', row_html)
+        self.assertLess(row_html.index('product-info-link'), row_html.index('product-name-text'))
 
     def test_quantity_increase_updates_the_catalogue_indicator(self):
         self.client.force_login(self.member_a)
@@ -2908,7 +3127,7 @@ class ProductCatalogueAddFlowTests(TwoFamilyTestCase):
         }
         self.assertEqual(products_by_id[self.product_a.id].on_list_quantity, 2) # noqa
 
-    def test_cancelled_item_still_counts_toward_the_indicator(self):
+    def test_cancelled_item_does_not_count_toward_the_indicator(self):
         self.list_item_a.cancelled = True
         self.list_item_a.save()
 
@@ -2919,7 +3138,7 @@ class ProductCatalogueAddFlowTests(TwoFamilyTestCase):
             product.id: product
             for product in response.context["product_list"]
         }
-        self.assertEqual(products_by_id[self.product_a.id].on_list_quantity, 1) # noqa
+        self.assertIsNone(products_by_id[self.product_a.id].on_list_quantity)
 
     def test_bought_item_no_longer_counts_toward_the_indicator(self):
         self.list_item_a.date_bought = timezone.now()
@@ -3074,6 +3293,31 @@ class ProductCatalogueStatusWebSocketTests(
         finally:
             await communicator.disconnect()
 
+    @override_settings(CHANNEL_LAYERS={
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+    })
+    async def test_shopping_list_quantity_changes_broadcast_required_quantity(self):
+        await sync_to_async(add_test_units)(self.list_item_a, 1)
+        communicator = await self._connect(self.family_a, self.member_a)
+        try:
+            await sync_to_async(self.client.force_login)(self.member_a)
+            await sync_to_async(self.client.post)(self.url_a("shopping_list"), {
+                "item_id": self.list_item_a.id, "action": "add_unit",
+            })
+            messages = [await communicator.receive_json_from() for _ in range(2)]
+            status = next(m for m in messages if m["type"] == "product_list_status")
+            self.assertEqual(status["product_id"], self.product_a.id)
+            self.assertEqual(status["list_required_quantity"], 3)
+            for action, expected in (("cancel", 2), ("uncancel", 3)):
+                await sync_to_async(self.client.post)(self.url_a("shopping_list"), {
+                    "item_id": self.list_item_a.id, "action": action,
+                })
+                messages = [await communicator.receive_json_from() for _ in range(2)]
+                status = next(m for m in messages if m["type"] == "product_list_status")
+                self.assertEqual(status["list_required_quantity"], expected)
+        finally:
+            await communicator.disconnect()
+
     async def test_creating_a_variant_broadcasts_status_for_the_variant_only(self): # noqa
         communicator = await self._connect(self.family_a, self.member_a)
 
@@ -3157,6 +3401,7 @@ class ProductCatalogueStatusWebSocketTests(
                 self.assertEqual(status['list_total_quantity'], 1)
                 self.assertEqual(status['list_unbasketed_quantity'], unbasketed)
                 self.assertEqual(status['list_basket_quantity'], basket)
+                self.assertEqual(status['list_basket_owner_count'], basket)
                 self.assertEqual(status['list_bought_quantity'], 0)
         finally:
             await communicator.disconnect()
@@ -3186,13 +3431,16 @@ class ProductCatalogueStatusWebSocketTests(
 
 
 class ProductCatalogueQuantityDisplayTests(TwoFamilyTestCase):
-    def test_mixed_counts_render_in_every_grouping_mode(self):
+    def test_mixed_counts_render_in_dialog_in_every_grouping_mode(self):
         units = add_test_units(self.list_item_a, 2)
         for unit in units:
             unit.in_basket = True
             unit.put_in_basket_by = self.member_a
             unit.save()
         self.client.force_login(self.member_a)
+        self.client.post(self.url_a('add_to_shopping_list'), {
+            'selected-products': [self.product_a.pk],
+        })
         for group_by in ['none', 'category', 'shop', 'category_shop',
                          'shop_category']:
             with self.subTest(group_by=group_by):
@@ -3202,30 +3450,33 @@ class ProductCatalogueQuantityDisplayTests(TwoFamilyTestCase):
                 row = ProductCatalogueAddFlowTests._extract_row_html(
                     response.content.decode(), self.product_a.pk,
                 )
-                self.assertIn(
-                    'Total on list: <span class="on-list-quantity">3</span>', row,
-                )
+                self.assertIn('product-name-text fw-bold', row)
+                self.assertNotIn('on-list-badge', row)
+                html = response.content.decode()
                 for selector, quantity in [
-                    ('unbasketed', 1), ('basket', 2), ('bought', 0),
+                    ('total', 3), ('unassigned', 1), ('basket', 2), ('bought', 0),
                 ]:
                     self.assertIn(
-                        f'class="on-list-{selector}-quantity">{quantity}</span>',
-                        row,
+                        f'class="unit-{selector}-quantity">{quantity}</span>',
+                        html,
                     )
-                self.assertNotIn('d-none', row)
 
-    def test_bought_only_product_keeps_visible_breakdown(self):
+    def test_bought_only_product_keeps_breakdown_in_dialog(self):
         self.list_item_a.date_bought = timezone.now()
         self.list_item_a.quantity_bought = 1
         self.list_item_a.save()
         self.client.force_login(self.member_a)
+        self.client.post(self.url_a('add_to_shopping_list'), {
+            'selected-products': [self.product_a.pk],
+        })
         response = self.client.get(self.url_a('product_list'))
         row = ProductCatalogueAddFlowTests._extract_row_html(
             response.content.decode(), self.product_a.pk,
         )
-        self.assertIn('class="on-list-quantity">1</span>', row)
-        self.assertIn('class="on-list-bought-quantity">1</span>', row)
-        self.assertNotIn('d-none', row)
+        self.assertIn('product-name-text fw-bold', row)
+        self.assertNotIn('on-list-badge', row)
+        self.assertContains(response, 'class="unit-total-quantity">1</span>')
+        self.assertContains(response, 'class="unit-bought-quantity">1</span>')
 
 
 class ShoppingListClosingPermissionTests(TwoFamilyTestCase):
@@ -5144,7 +5395,7 @@ class ItemAttributionTests(TwoFamilyTestCase):
 
     # --- Cancel / uncancel ---
 
-    def test_cancel_records_who_and_displays_it(self):
+    def test_cancel_records_who_without_displaying_cancelled_count(self):
         self.act(self.member_a, self.list_item_a, "cancel")
         self.list_item_a.refresh_from_db()
         self.assertTrue(self.list_item_a.cancelled)
@@ -5154,8 +5405,8 @@ class ItemAttributionTests(TwoFamilyTestCase):
         self.assertIsNone(self.list_item_a.put_in_basket_by)
 
         row = self.row(self.page(self.admin_a), self.list_item_a)
-        self.assertIn('data-state="cancelled"', row)
-        self.assertIn("Cancelled by member_a", row)
+        self.assertIn('data-state="ordinary"', row)
+        self.assertNotIn("Cancelled by member_a", row)
         self.assertNotIn("member-color", row)
         self.assertNotIn("Bought by", row)
 

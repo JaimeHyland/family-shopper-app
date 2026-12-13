@@ -1,51 +1,57 @@
-{% load i18n_json %}
+{% load i18n_json static %}
 {% t "shopping_list.status.unknown_member" as unknown_member %}
+{% if item.required_quantity and item.progress_bought_count == item.required_quantity and not item.progress_basket_count %}
+  {% t "shopping_list.row_tooltip.adjust_bought" as adjust_tooltip %}
+  {% t "shopping_list.row_tooltip.basket_bought" as basket_tooltip %}
+{% elif not item.outstanding_quantity and item.progress_basket_count %}
+  {% t "shopping_list.row_tooltip.adjust_covered" as adjust_tooltip %}
+  {% t "shopping_list.row_tooltip.basket_covered" as basket_tooltip %}
+{% else %}
+  {% t "shopping_list.row_tooltip.adjust_outstanding" as adjust_tooltip %}
+{% endif %}
+{% if item.outstanding_quantity == 1 %}
+  {% t "shopping_list.row_tooltip.basket_one" as basket_tooltip %}
+{% elif item.outstanding_quantity > 1 %}
+  {% t "shopping_list.row_tooltip.basket_many" count=item.outstanding_quantity as basket_tooltip %}
+{% endif %}
 <li class="list-group-item d-flex flex-wrap align-items-center gap-2 product-unit-row item-state-{{ item.state }}{% if item.all_cancelled %} cancelled-list-item{% endif %}{% if item.bought_only %} bought-only-list-item{% endif %}"
     data-item-id="{{ item.id }}" data-product-id="{{ item.product_id }}" data-unit-ids="{{ item.unit_ids|join:' ' }}" data-state="{{ item.state }}">
-  <button type="button" class="btn btn-link item-details-trigger icon-tooltip flex-shrink-0"
-          data-item-details aria-haspopup="dialog" aria-controls="itemDetailsModal"
-          title="{% t 'shopping_list.show_details' %}" aria-label="{% t 'shopping_list.show_details' %}">
-    <i class="fa fa-info-circle" aria-hidden="true"></i>
-  </button>
   <div class="item-text flex-grow-1">
     <a class="custom-link product-name-style"
        href="{% if item.detail_slug %}{% url 'list_item' family_slug=item.family.slug slug=item.detail_slug %}{% else %}{% url 'product_detail' family_slug=item.family.slug slug=item.product.slug %}{% endif %}">{{ item.product.product_name }}</a>{% if item.required_quantity > 1 %} x {{ item.required_quantity }}{% endif %}
   </div>
   {% if item.put_in_basket_id %}
+  {% if not item.outstanding_quantity %}
+  <span class="unit-control basket-status-tooltip icon-tooltip flex-shrink-0" tabindex="0" role="button" aria-disabled="true" title="{{ basket_tooltip }}" aria-label="{{ basket_tooltip }}">
+  {% endif %}
   <button type="button" class="btn btn-success basket-primary basket-primary--{{ item.progress_state }} icon-tooltip flex-shrink-0"
           data-basket-action="add_to_basket" data-item-id="{{ item.put_in_basket_id }}"
-          title="{% t 'shopping_list.add_one_to_basket' %}"
+          {% if item.outstanding_quantity %}title="{{ basket_tooltip }}"{% else %}disabled aria-disabled="true"{% endif %}
           aria-label="{% t 'shopping_list.add_one_to_basket' %}">
+    {% if not item.outstanding_quantity and item.progress_basket_count %}
+    <span class="basket-status-icon basket-status-icon--basket" role="img" aria-label="{% t 'shopping_list.status.covered_in_basket' %}"><i class="fa fa-shopping-basket" aria-hidden="true"></i></span>
+    {% elif not item.outstanding_quantity and item.progress_bought_count %}
+    <span class="basket-status-icon" role="img" aria-label="{% t 'shopping_list.status.required_bought' %}"><i class="fa fa-check" aria-hidden="true"></i></span>
+    {% else %}
     <span class="basket-action-art" aria-hidden="true">
       <i class="fa fa-arrow-down basket-action-arrow"></i>
       <i class="fa fa-shopping-basket basket-action-basket"></i>
     </span>
+    {% endif %}
   </button>
+  {% if not item.outstanding_quantity %}</span>{% endif %}
   {% else %}
   <span class="basket-primary-placeholder" aria-hidden="true"></span>
   {% endif %}
-  <span class="basket-status-slot">
-  {% if item.put_in_basket_id %}
-  {% if item.progress_state == 'complete' %}
-    {% if item.progress_basket_count %}
-    <span class="basket-status-icon basket-status-icon--basket icon-tooltip" role="img" tabindex="0" title="{% t 'shopping_list.status.covered_in_basket' %}" aria-label="{% t 'shopping_list.status.covered_in_basket' %}"><i class="fa fa-shopping-basket" aria-hidden="true"></i></span>
-    {% else %}
-    <span class="basket-status-icon icon-tooltip" role="img" tabindex="0" title="{% t 'shopping_list.status.required_bought' %}" aria-label="{% t 'shopping_list.status.required_bought' %}"><i class="fa fa-check" aria-hidden="true"></i></span>
-    {% endif %}
-  {% endif %}
-  {% endif %}
-  </span>
+  <button type="button" class="btn btn-link item-details-trigger icon-tooltip flex-shrink-0"
+          data-item-details aria-haspopup="dialog" aria-controls="itemDetailsModal"
+          title="{{ adjust_tooltip }}" aria-label="{% t 'shopping_list.adjust_quantity' %}">
+    <img src="{% if item.outstanding_quantity %}{% static 'shopping_list/icons/quantity-adjust.svg' %}{% else %}{% static 'shopping_list/icons/quantity-adjust-plus-only.svg' %}{% endif %}"
+         width="32" height="32" alt="" aria-hidden="true">
+  </button>
   <template class="item-details-template">
-      <table class="unit-breakdown">
-        <tbody>
-          <tr><th scope="row">{% t "shopping_list.status.total" %}</th><td><span class="unit-total-quantity">{{ item.required_quantity }}</span></td></tr>
-          <tr><th scope="row">{% t "shopping_list.item_details.outstanding" %}</th><td><span class="unit-unassigned-quantity">{{ item.outstanding_quantity }}</span></td></tr>
-          <tr><th scope="row">{% t "shopping_list.status.in_basket" %}</th><td><span class="unit-basket-quantity">{{ item.progress_basket_count }}</span></td></tr>
-          <tr><th scope="row">{% t "shopping_list.status.bought" %}</th><td><span class="unit-bought-quantity">{{ item.progress_bought_count }}</span></td></tr>
-        </tbody>
-      </table>
-      {% if item.cancelled_count %}<div>{% t "shopping_list.cancelled_heading" %}: {{ item.cancelled_count }}</div>{% endif %}
-      {% if item.basket_groups or item.bought_groups or item.cancelled_groups %}
+      {% include "shopping_list/_quantity_controls.html" with product_id=item.product_id product_name=item.product.product_name total=item.required_quantity outstanding=item.outstanding_quantity basket=item.progress_basket_count basket_owners=item.progress_basket_owner_count bought=item.progress_bought_count add_id=item.add_unit_id remove_id=item.remove_unit_id %}
+      {% if item.basket_groups or item.bought_groups %}
       <div class="unit-attributions">
         {% for group in item.basket_groups %}
         <span>{% t "shopping_list.attr.in_basket" name=group.owner_name|default:unknown_member %}: {{ group.unit_count }}</span>
@@ -53,41 +59,27 @@
         {% for group in item.bought_groups %}
         <span>{% t "shopping_list.attr.bought" name=group.buyer_name|default:unknown_member %}: {{ group.unit_count }}</span>
         {% endfor %}
-        {% for group in item.cancelled_groups %}
-          {% if group.cancelled_by_name %}<span>{% t "shopping_list.attr.cancelled" name=group.cancelled_by_name %}: {{ group.unit_count }}</span>{% endif %}
-        {% endfor %}
       </div>
       {% endif %}
       {% if item.restored_by_name %}
       <span class="item-attribution">{% t "shopping_list.attr.restored" name=item.restored_by_name %}</span>
       {% endif %}
-      {% if not item.bought_only or item.progress_basket_count %}
       <div class="basket-controls d-flex gap-1">
         {% if not item.bought_only %}
-        <span class="unit-control" title="{% t 'shopping_list.add_unit' %}" {% if not item.add_unit_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.add_unit' %}"{% endif %}>
-          <button type="button" class="btn btn-outline-primary basket-plus" data-basket-action="add_unit" data-item-id="{{ item.add_unit_id|default_if_none:item.id }}"
-            {% if not item.add_unit_id %}disabled aria-disabled="true"{% endif %} title="{% t 'shopping_list.add_unit' %}" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.add_unit' %}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
-          </button>
-        </span>
-        <span class="unit-control" title="{% t 'shopping_list.remove_unit' %}" {% if not item.remove_unit_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.remove_unit' %}"{% endif %}>
-          <button type="button" class="btn btn-outline-secondary basket-minus" data-basket-action="remove_unit" data-item-id="{{ item.remove_unit_id|default_if_none:item.id }}"
-            {% if not item.remove_unit_id %}disabled aria-disabled="true"{% endif %} title="{% t 'shopping_list.remove_unit' %}" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.remove_unit' %}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg>
-          </button>
-        </span>
-        <span class="unit-control" title="{% t 'shopping_list.return_unit' %}" {% if not item.return_unit_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.return_unit' %}"{% endif %}>
-          <button type="button" class="btn btn-outline-secondary basket-return" data-basket-action="remove_from_basket" data-item-id="{{ item.return_unit_id|default_if_none:item.id }}"
+        <span class="unit-control{% if not item.return_unit_id %} icon-tooltip tooltip-start{% endif %}" title="{% t 'shopping_list.return_unit' %}" {% if not item.return_unit_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.return_unit' %}"{% endif %}>
+          <button type="button" class="btn btn-outline-secondary basket-return icon-tooltip tooltip-start" data-basket-action="remove_from_basket" data-item-id="{{ item.return_unit_id|default_if_none:item.id }}"
             {% if not item.return_unit_id %}disabled aria-disabled="true"{% endif %} title="{% t 'shopping_list.return_unit' %}" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.return_unit' %}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 12.5l1.6 8h13.8l1.6-8M3.5 12.5H9m6 0h5.5M12 14V3m-3 3 3-3 3 3"/></svg>
           </button>
         </span>
         {% endif %}
         {% if item.progress_basket_count %}
-        {% if item.progress_state == 'complete' %}
-        {% t "shopping_list.status.covered_in_basket" as modal_basket_label %}
+        {% if item.progress_basket_count == 1 %}
+        {% t "shopping_list.item_details.basket_one" count=item.progress_basket_count as modal_basket_label %}
+        {% elif item.progress_basket_owner_count == 1 %}
+        {% t "shopping_list.item_details.basket_many_one_basket" count=item.progress_basket_count as modal_basket_label %}
         {% else %}
-        {% t "shopping_list.item_details.basket_in_use" as modal_basket_label %}
+        {% t "shopping_list.item_details.basket_many_baskets" count=item.progress_basket_count as modal_basket_label %}
         {% endif %}
         <span class="modal-basket-status icon-tooltip{% if item.progress_state == 'complete' %} modal-basket-status--full{% endif %}"
               role="img" tabindex="0" title="{{ modal_basket_label }}" aria-label="{{ modal_basket_label }}">
@@ -95,6 +87,5 @@
         </span>
         {% endif %}
       </div>
-      {% endif %}
   </template>
 </li>

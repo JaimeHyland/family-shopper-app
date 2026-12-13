@@ -1,5 +1,6 @@
 from django import forms
 from .models import Product, Shop, Category, FamilyMembership
+from .templatetags.i18n_json import t
 from django.core.exceptions import ValidationError
 from django_summernote.widgets import SummernoteWidget
 
@@ -26,12 +27,9 @@ class ProductForm(forms.ModelForm):
         if self.family:
             self.instance.family = self.family
 
-        # The model fields are nullable so a category/shop can be
-        # deactivated without deleting products that reference them, but
-        # this form (ordinary product creation/editing) still requires
-        # both to be chosen.
+        # A category is required for ordinary product creation/editing.
         self.fields["category"].required = True
-        self.fields["default_shop"].required = True
+        self.fields["default_shop"].empty_label = t("product_detail.no_default_shop")
 
         self.fields["category"].queryset = Category.objects.none()
         self.fields["default_shop"].queryset = Shop.objects.none()

@@ -1,0 +1,27 @@
+{% load i18n_json %}
+<div class="quantity-controls" data-product-id="{{ product_id }}">
+  <table class="unit-breakdown">
+    <tbody>
+      <tr><th scope="row">{% t "shopping_list.status.total" %}</th><td><span class="unit-total-quantity">{{ total }}</span></td></tr>
+      <tr><th scope="row">{% t "shopping_list.item_details.outstanding" %}</th><td><span class="unit-unassigned-quantity">{{ outstanding }}</span></td></tr>
+      <tr><th scope="row" class="unit-basket-heading" data-one="{% t 'shopping_list.status.in_one_basket' %}" data-many="{% t 'shopping_list.status.in_basket' %}">{% if basket_owners == 1 %}{% t "shopping_list.status.in_one_basket" %}{% else %}{% t "shopping_list.status.in_basket" %}{% endif %}</th><td><span class="unit-basket-quantity">{{ basket }}</span></td></tr>
+      <tr><th scope="row">{% t "shopping_list.status.bought" %}</th><td><span class="unit-bought-quantity">{{ bought }}</span></td></tr>
+    </tbody>
+  </table>
+  <div class="basket-controls d-flex gap-1">
+    <span class="unit-control quantity-add-control{% if not add_id %} icon-tooltip tooltip-start{% endif %}" title="{% t 'shopping_list.add_unit' %}" {% if not add_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{{ product_name }}: {% t 'shopping_list.add_unit' %}"{% endif %}>
+      <button type="button" class="btn btn-outline-primary basket-plus icon-tooltip tooltip-start" data-basket-action="add_unit" data-item-id="{{ add_id|default_if_none:'' }}"
+        {% if not add_id %}disabled aria-disabled="true"{% endif %} title="{% t 'shopping_list.add_unit' %}" aria-label="{{ product_name }}: {% t 'shopping_list.add_unit' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </span>
+    {% if request.family_membership.is_family_admin or request.family_membership.can_remove_list %}
+    <span class="unit-control quantity-remove-control{% if not remove_id %} icon-tooltip tooltip-start{% endif %}" data-enabled-title="{% t 'shopping_list.remove_unit' %}" data-disabled-title="{% t 'shopping_list.remove_unavailable' %}" title="{% if remove_id %}{% t 'shopping_list.remove_unit' %}{% else %}{% t 'shopping_list.remove_unavailable' %}{% endif %}" {% if not remove_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'shopping_list.remove_unavailable' %}"{% endif %}>
+      <button type="button" class="btn btn-outline-secondary basket-minus icon-tooltip tooltip-start" data-basket-action="remove_unit" data-item-id="{{ remove_id|default_if_none:'' }}"
+        {% if not remove_id %}disabled aria-disabled="true"{% endif %} title="{% t 'shopping_list.remove_unit' %}" aria-label="{{ product_name }}: {% t 'shopping_list.remove_unit' %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg>
+      </button>
+    </span>
+    {% endif %}
+  </div>
+</div>

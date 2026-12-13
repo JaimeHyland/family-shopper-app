@@ -1,20 +1,15 @@
+{% load i18n_json %}
 <li class="list-group-item d-flex align-items-center p-0 product-row" data-product-id="{{ product.id }}">
+  <a href="{% url 'product_detail' family_slug=request.family.slug slug=product.slug %}" class="product-info-link px-3 py-2 icon-tooltip" aria-label="{% t 'tooltip.product_details_for' name=product.product_name %}" title="{% t 'tooltip.product_details' %}">
+    <i class="fas fa-info-circle" aria-hidden="true"></i>
+  </a>
   <form method="post" action="{% url 'add_to_shopping_list' family_slug=request.family.slug %}" class="product-add-form flex-grow-1 m-0">
     {% csrf_token %}
     <input type="hidden" name="selected-products" value="{{ product.id }}">
-    <button type="submit" class="btn btn-link text-decoration-none text-reset product-add-btn w-100 text-start d-flex justify-content-between align-items-center px-3 py-2" title="Add to shopping list">
-      <span class="product-name-text">{{ product.product_name }}</span>
-      <span class="on-list-badge badge bg-light text-dark text-wrap text-start ms-2{% if not product.list_total_quantity %} d-none{% endif %}">
-        Total on list: <span class="on-list-quantity">{{ product.list_total_quantity }}</span>
-        <span class="d-block fw-normal mt-1">
-          On the list: <span class="on-list-unbasketed-quantity">{{ product.list_unbasketed_quantity }}</span>
-          &middot; In a basket: <span class="on-list-basket-quantity">{{ product.list_basket_quantity }}</span>
-          &middot; Bought: <span class="on-list-bought-quantity">{{ product.list_bought_quantity }}</span>
-        </span>
-      </span>
+    <button type="submit" class="btn btn-link text-decoration-none text-reset product-add-btn w-100 text-start d-flex justify-content-between align-items-center px-3 py-2 icon-tooltip tooltip-start"
+            data-add-title="{% t 'tooltip.add_one_to_list' %}" data-adjust-title="{% t 'tooltip.adjust_list_quantity' %}"
+            title="{% if product.list_total_quantity %}{% t 'tooltip.adjust_list_quantity' %}{% else %}{% t 'tooltip.add_one_to_list' %}{% endif %}">
+      <span class="product-name-text{% if product.list_total_quantity %} fw-bold{% endif %}">{{ product.product_name }}</span>
     </button>
   </form>
-  <a href="{% url 'product_detail' family_slug=request.family.slug slug=product.slug %}" class="product-info-link px-3 py-2" aria-label="View details for {{ product.product_name }}" title="Product details">
-    <i class="fas fa-info-circle" aria-hidden="true"></i>
-  </a>
 </li>
