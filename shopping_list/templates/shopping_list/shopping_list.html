@@ -39,14 +39,6 @@
                 <a class="btn btn-link btn-sm icon-tooltip tooltip-start" title="{% t 'tooltip.clear_filters' %}" href="{% url 'shopping_list' family_slug=request.family.slug %}?filter_applied=1">Remove filter</a>
                 {% endif %}
               </div>
-              <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                <!-- Always available, regardless of whether the list is
-                     "complete" - the user may decide to close it out even
-                     with unpurchased or cancelled items still on it. -->
-                <button type="button" class="btn btn-outline-primary btn-sm shopping-list-header-control icon-tooltip" title="{% t 'tooltip.close_list' %}" data-bs-toggle="modal" data-bs-target="#listCompleteModal">
-                  {% t "shopping_list.close_list_button" %}
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -64,8 +56,19 @@
             {% include "shopping_list/_shopping_list_rows.html" %}
           </ul>
 
-          <div class="shopping-list-action mx-3 mt-3">
-            <span id="buy-basket-tooltip" title="{% t 'tooltip.buy_basket' %}"{% if not has_basket_items %} class="icon-tooltip tooltip-start" tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'tooltip.buy_basket' %}"{% endif %}><button type="button" id="buy-my-basket-btn" class="btn btn-success icon-tooltip tooltip-start" title="{% t 'tooltip.buy_basket' %}" data-bs-toggle="modal" data-bs-target="#buyBasketModal" {% if not has_basket_items %}disabled{% endif %}>{% t "shopping_list.purchase_basket" %}</button></span>
+          <div class="shopping-list-fixed-actions">
+            <div class="col-12">
+              <div class="row justify-content-center">
+                <div class="col-lg-8">
+                  <div class="shopping-list-fixed-actions-inner mx-3">
+                    <span id="buy-basket-tooltip" title="{% t 'tooltip.buy_basket' %}"{% if not has_basket_items %} class="icon-tooltip tooltip-start" tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'tooltip.buy_basket' %}"{% endif %}><button type="button" id="buy-my-basket-btn" class="btn btn-success icon-tooltip tooltip-start" title="{% t 'tooltip.buy_basket' %}" data-bs-toggle="modal" data-bs-target="#buyBasketModal" {% if not has_basket_items %}disabled{% endif %}>{% t "shopping_list.purchase_basket" %}</button></span>
+                    <button type="button" class="btn btn-outline-primary btn-sm shopping-list-header-control icon-tooltip" title="{% t 'tooltip.close_list' %}" data-bs-toggle="modal" data-bs-target="#listCompleteModal">
+                      {% t "shopping_list.close_list_button" %}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </form>
       </div>
@@ -182,7 +185,7 @@
 
 <!-- Lets the user close out the current list at any time, whether or
      not it still has unpurchased or cancelled items (via the "Close
-     list" button above), or in response to the "list complete"
+     list" button), or in response to the "list complete"
      suggestion once every item has been bought or cancelled. Always
      present in the DOM (not conditionally rendered) so either the
      button or a live WebSocket notification can open it. -->
@@ -227,4 +230,20 @@
   </div>
 </div>
 </div>
+<script>
+  (function() {
+    const actions = document.querySelector('.shopping-list-fixed-actions');
+    const form = document.getElementById('shopping-list-form');
+    function updateActionsHeight() {
+      form.style.setProperty('--shopping-list-actions-height', `${actions.offsetHeight}px`);
+    }
+    updateActionsHeight();
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(updateActionsHeight).observe(actions, {box: 'border-box'});
+    } else {
+      window.addEventListener('resize', updateActionsHeight);
+    }
+  })();
+
+</script>
 {% endblock %}

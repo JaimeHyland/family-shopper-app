@@ -531,8 +531,16 @@ class UnitBasketTests(TwoFamilyTestCase):
     def test_purchase_button_tracks_own_basket_on_page_and_live_refresh(self):
         def assert_button(enabled):
             page = self.client.get(self.url_a('shopping_list'))
-            button = page.content.decode().split('id="buy-my-basket-btn"', 1)[1].split('>', 1)[0]
+            html = page.content.decode()
+            header, bar = html.split('<div class="shopping-list-fixed-actions">', 1)
+            bar = bar.split('</form>', 1)[0]
+            button = bar.split('id="buy-my-basket-btn"', 1)[1].split('>', 1)[0]
             self.assertEqual('disabled' not in button, enabled)
+            self.assertIn('data-bs-target="#buyBasketModal"', button)
+            self.assertNotIn('data-bs-target="#listCompleteModal"', header)
+            close = bar.split('data-bs-target="#listCompleteModal"', 1)[0].rsplit('<button', 1)[1]
+            self.assertNotIn('disabled', close)
+            self.assertLess(bar.index('id="buy-my-basket-btn"'), bar.index('data-bs-target="#listCompleteModal"'))
             data = self.client.get(self.url_a('shopping_list'), {'rows_only': '1'}).json()
             self.assertEqual(data['has_basket_items'], enabled)
 

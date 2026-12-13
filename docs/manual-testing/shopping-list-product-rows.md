@@ -55,12 +55,14 @@
    icon differs from the filled-basket status icon. Confirm that cancelled products have no basket
    action and that the bought visibility toggle works.
 10. At phone and desktop widths in each language, check Group by and Filter
-    are subdued, Add items is green and Close & clear list stands out in amber, with
-    aligned control heights.
-    With a filter active, its state remains obvious. Hover and keyboard-focus the controls; check
-    labels fit, the two buttons wrap together, and basket greens stay distinct.
-    Open Close & clear list and check that it explains the list will close
-    and unpurchased items can optionally be carried over; cancel without closing.
+    are subdued and Add items is green. With a long list, check the fixed
+    bottom bar stays aligned with the list: Buy all items is above the amber
+    Close & clear list button. Scroll the last row fully above the bar,
+    including when button labels wrap. Check the header, side margins and
+    phone safe area. With an empty basket, Buy is disabled but Close remains
+    available. With a non-empty basket, open and cancel both confirmations;
+    each dialog appears above the bar. Check that the close dialog explains
+    unpurchased items can optionally be carried over.
 
 ## Product and main-page controls
 

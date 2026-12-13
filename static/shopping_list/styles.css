@@ -209,6 +209,37 @@ span.in-basket-text a {
     max-width: 100%;
 }
 
+.shopping-list-page > .col-12,
+.shopping-list-fixed-actions > .col-12 {
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+}
+
+.shopping-list-fixed-actions {
+    position: fixed;
+    z-index: 1020;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 0.5rem 0 max(0.5rem, env(safe-area-inset-bottom));
+    background: #fff;
+    box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.shopping-list-fixed-actions-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.shopping-list-fixed-actions-inner .btn {
+    width: 100%;
+}
+
+.shopping-list-page #shopping-list-form {
+    padding-bottom: calc(var(--shopping-list-actions-height, 16rem) + 1rem);
+}
+
 .shopping-list-page .shopping-list-action .btn-primary,
 .product-list-page .product-list-primary-action,
 .app-page .btn-primary,
