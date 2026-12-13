@@ -2988,7 +2988,7 @@ class ProductCatalogueAddFlowTests(TwoFamilyTestCase):
         row_html = self._extract_row_html(
             response.content.decode(), self.product_a.id,
         )
-        self.assertIn('On the list:', row_html)
+        self.assertIn('Outstanding:', row_html)
         badge_start = row_html.index('on-list-badge')
         badge_section = row_html[badge_start:badge_start + 200]
         self.assertNotIn('d-none', badge_section.split('"', 1)[0])

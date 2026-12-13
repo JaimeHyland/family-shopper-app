@@ -8,7 +8,7 @@
       <span class="on-list-badge badge bg-light text-dark text-wrap text-start ms-2{% if not product.list_total_quantity %} d-none{% endif %}">
         Total on list: <span class="on-list-quantity">{{ product.list_total_quantity }}</span>
         <span class="d-block fw-normal mt-1">
-          On the list: <span class="on-list-unbasketed-quantity">{{ product.list_unbasketed_quantity }}</span>
+          Outstanding: <span class="on-list-unbasketed-quantity">{{ product.list_unbasketed_quantity }}</span>
           &middot; In a basket: <span class="on-list-basket-quantity">{{ product.list_basket_quantity }}</span>
           &middot; Bought: <span class="on-list-bought-quantity">{{ product.list_bought_quantity }}</span>
         </span>
