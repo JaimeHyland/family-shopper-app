@@ -12,6 +12,7 @@ from .models import (
 from .forms import (
     CategoryForm, MembershipPermissionsForm, ProductForm, ShopForm,
 )
+from .navigation import NAVIGATION_FAMILY_SESSION_KEY
 from .templatetags.custom_filters import member_display_name
 from utilities.utils import (
     can_close_shopping_list, is_family_admin, has_family_permission,
@@ -60,6 +61,8 @@ class FamilyMembershipRequiredMixin:
 
         request.family = family
         request.family_membership = membership
+        if request.session.get(NAVIGATION_FAMILY_SESSION_KEY) != family.pk:
+            request.session[NAVIGATION_FAMILY_SESSION_KEY] = family.pk
         return super().dispatch(request, *args, **kwargs)
 
 
