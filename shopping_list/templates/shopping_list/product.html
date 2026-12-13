@@ -1,48 +1,67 @@
 {% extends "base.html" %}
-
-{% load crispy_forms_tags %}
+{% load i18n_json %}
 
 {% block content %}
-
-{% if request.family_membership.is_family_admin %}
-<div class="product detail">
-    <form method="post" action="" class="w-100">
+<div class="container py-3 product-detail-page">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <h1 class="h3 mb-3">{{ product.product_name }}</h1>
+      {% if request.family_membership.is_family_admin %}
+      {% for message in messages %}
+      <div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>
+      {% endfor %}
+      <form method="post" action="" id="product-detail-form" class="product-detail-form">
         {% csrf_token %}
-        <div class="form-group">
-            <label for="product_name">Product:</label>
-            <p class="mx-3">{{ form.product_name }}</p>
+        {{ form.non_field_errors }}
+        <div class="mb-3">
+          <label for="{{ form.product_name.id_for_label }}" class="form-label">{% t 'product_detail.product' %}</label>
+          {{ form.product_name }}
+          {{ form.product_name.errors }}
         </div>
-        <div class="form-group">
-            <label for="category_name">Category:</label>
-            <p class="mx-3">{{ form.category }}</p>
+        <div class="mb-3">
+          <label for="{{ form.category.id_for_label }}" class="form-label">{% t 'product_detail.category' %}</label>
+          {{ form.category }}
+          {{ form.category.errors }}
         </div>
-        <div class="form-group">
-            <label for="default_quantity default_unit">Default Quantity:</label>
-            <p class="mx-3">{{ form.default_quantity }} X {{ form.default_unit }}</p>
+        <div class="row g-3 mb-3">
+          <div class="col-sm-6">
+            <label for="{{ form.default_quantity.id_for_label }}" class="form-label">{% t 'product_detail.default_quantity' %}</label>
+            {{ form.default_quantity }}
+            {{ form.default_quantity.errors }}
+          </div>
+          <div class="col-sm-6">
+            <label for="{{ form.default_unit.id_for_label }}" class="form-label">{% t 'product_detail.default_unit' %}</label>
+            {{ form.default_unit }}
+            {{ form.default_unit.errors }}
+          </div>
         </div>
-        <div class="form-group">
-            <label for="default_shop">Default Shop:</label>
-            <p class="mx-3">{{ form.default_shop }}</p>
+        <div class="mb-3">
+          <label for="{{ form.default_shop.id_for_label }}" class="form-label">{% t 'product_detail.default_shop' %}</label>
+          {{ form.default_shop }}
+          {{ form.default_shop.errors }}
         </div>
-        <div class="form-group">
-            <label for="notes">Notes:</label>
-            <p class="mx-3">{{ form.notes }}</p>
-        </div> 
-        <button type="submit" class="btn btn-primary">Save Changes</button>
-        <a href="{% url 'product_list' family_slug=request.family.slug %}" class="btn btn-secondary">Cancel</a>
-    </form>
-    <form method="get" action="{% url 'product_delete' family_slug=request.family.slug slug=product.slug %}" class="w-100 mt-2">
-        <button type="submit" class="btn btn-danger">Delete</button>
-    </form>
+        <div class="mb-3">
+          <label for="{{ form.notes.id_for_label }}" class="form-label">{% t 'product_detail.notes' %}</label>
+          {{ form.notes }}
+          {{ form.notes.errors }}
+        </div>
+      </form>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" form="product-detail-form" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_product' %}">{% t 'product_detail.save' %}</button>
+        <a href="{% url 'product_list' family_slug=request.family.slug %}" class="btn btn-secondary icon-tooltip tooltip-start" title="{% t 'tooltip.cancel_product' %}">{% t 'product_detail.cancel' %}</a>
+        <form method="get" action="{% url 'product_delete' family_slug=request.family.slug slug=product.slug %}">
+          <button type="submit" class="btn btn-danger icon-tooltip tooltip-start" title="{% t 'tooltip.delete_product' %}">{% t 'product_detail.delete' %}</button>
+        </form>
+      </div>
+      {% else %}
+      <dl>
+        <dt>{% t 'product_detail.category' %}</dt><dd>{{ product.category }}</dd>
+        <dt>{% t 'product_detail.default_quantity' %}</dt><dd>{{ product.default_quantity }} X {{ product.default_unit }}</dd>
+        <dt>{% t 'product_detail.preferred_shop' %}</dt><dd>{{ product.default_shop }}</dd>
+        <dt>{% t 'product_detail.notes' %}</dt><dd>{{ product.notes }}</dd>
+      </dl>
+      {% endif %}
+    </div>
+  </div>
 </div>
-{% else %}
-
-<h3>Product: {{ product.product_name }}</h3>
-<p>Category: {{ product.category }}</p>
-<p>Default quantity: {{ product.default_quantity }} X {{ product.default_unit }}</p>
-<p>Preferred shop: {{ product.default_shop }}</p>
-<p>Notes: {{ product.notes }}</p>
-
-{% endif %}
-
 {% endblock %}

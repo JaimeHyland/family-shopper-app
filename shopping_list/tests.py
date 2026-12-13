@@ -130,6 +130,33 @@ class TwoFamilyTestCase(TwoFamilyFixtureMixin, TestCase):
     pass
 
 
+class ProductDetailLayoutTests(TwoFamilyTestCase):
+    def test_admin_can_access_existing_fields_and_actions(self):
+        self.client.force_login(self.admin_a)
+        response = self.client.get(
+            self.url_a("product_detail", slug=self.product_a.slug),
+        )
+        self.assertContains(response, "<h1", status_code=200)
+        self.assertContains(response, self.product_a.product_name)
+        for field in ("product_name", "category", "default_quantity",
+                      "default_unit", "default_shop", "notes"):
+            self.assertContains(response, f'name="{field}"')
+        self.assertContains(response, 'form="product-detail-form"')
+        self.assertContains(
+            response, self.url_a("product_delete", slug=self.product_a.slug),
+        )
+
+    def test_member_sees_product_without_edit_actions(self):
+        self.client.force_login(self.member_a)
+        response = self.client.get(
+            self.url_a("product_detail", slug=self.product_a.slug),
+        )
+        self.assertContains(response, self.product_a.product_name, status_code=200)
+        self.assertContains(response, self.category_a.category_name)
+        self.assertNotContains(response, 'id="product-detail-form"')
+        self.assertNotContains(response, self.url_a("product_delete", slug=self.product_a.slug))
+
+
 class FamilyIsolationOnReadsTests(TwoFamilyTestCase):
     def test_shopping_list_only_shows_own_family_items(self):
         self.client.login(username="member_a", password="pass1234")
@@ -599,6 +626,19 @@ class BuyBasketTests(TwoFamilyTestCase):
         item.put_in_basket_by = user
         item.time_put_in_basket = timezone.now()
         item.save()
+
+    def test_buy_basket_page_shows_confirmation_before_submitting(self):
+        self._put_in_basket(self.list_item_a, self.member_a)
+        self.client.force_login(self.member_a)
+        response = self.client.get(self.url_a("shopping_list"))
+        html = response.content.decode()
+        buy_button = html[html.index('id="buy-my-basket-btn"'):].split('>', 1)[0]
+        modal = html[html.index('id="buyBasketModal"'):html.index('id="itemDetailsModal"')]
+        self.assertIn('data-bs-target="#buyBasketModal"', buy_button)
+        self.assertNotIn('onclick=', buy_button)
+        self.assertIn("Mark all items in your basket as bought?", modal)
+        self.assertIn('data-bs-dismiss="modal"', modal)
+        self.assertEqual(modal.count('onclick="confirmBuyBasket(this)"'), 1)
 
     def test_buy_basket_marks_own_basket_items_as_bought_and_empties_basket(self): # noqa
         self._put_in_basket(self.list_item_a, self.member_a)

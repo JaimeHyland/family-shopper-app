@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n_json %}
 
 {% block content %}
 
@@ -8,7 +9,7 @@
       <div class="row">
 
         <div class="col-12">
-          <button type="button" class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#addCategoryModal">Add a new category</button>
+          <button type="button" class="btn btn-primary w-100 icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_category' %}" data-bs-toggle="modal" data-bs-target="#addCategoryModal">Add a new category</button>
         </div>
         <h3 class="mx-3">Categories</h3>
       </div>
@@ -39,7 +40,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="addCategoryModalLabel">Add a new category</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body">
         <form id="add-category-form" method="post" action="{% url 'add_category' family_slug=request.family.slug %}">
@@ -55,7 +56,7 @@
               <option value="{{ category.id }}">{{ category.notes }}</option>
             {% endfor %}
           </div>
-          <button type="submit" class="btn btn-primary">Add category</button>
+          <button type="submit" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_new_category' %}">Add category</button>
         </form>
       </div>
     </div>

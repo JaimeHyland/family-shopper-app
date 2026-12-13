@@ -49,8 +49,8 @@
         <div class="container-fluid">
             <a class="navbar-brand" href="{% url 'logged_out_homepage' %}"><span class="brand"><i
                         class="fa fa-shopping-basket" aria-hidden="true"></i> The Shopping List App</span></a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarText"
-                aria-controls="navbarText" aria-expanded="false" aria-label="Toggle navigation">
+            <button class="navbar-toggler icon-tooltip" type="button" data-bs-toggle="collapse" data-bs-target="#navbarText"
+                aria-controls="navbarText" aria-expanded="false" aria-label="{% t 'tooltip.toggle_navigation' %}" title="{% t 'tooltip.toggle_navigation' %}">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarText">
@@ -93,7 +93,7 @@
                     {% endif %}
                     {% if user.is_authenticated %}
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="userAccountDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <a class="nav-link dropdown-toggle icon-tooltip tooltip-start" href="#" id="userAccountDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="{% t 'tooltip.account_menu' %}">
                             User account
                         </a>
                         <ul class="dropdown-menu" aria-labelledby="userAccountDropdown">
@@ -143,11 +143,11 @@
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title" id="basketBoughtModalLabel">Items bought</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
           </div>
           <div class="modal-body" id="basketBoughtModalBody"></div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+            <button type="button" class="btn btn-primary icon-tooltip" data-bs-dismiss="modal" title="{% t 'tooltip.close_dialog' %}">OK</button>
           </div>
         </div>
       </div>
@@ -243,7 +243,7 @@ function submitForm() {
     let form = document.getElementById("shopping-list-form");
     let formData = new FormData(form);
 
-    fetch(form.getAttribute('action'), {
+    return fetch(form.getAttribute('action'), {
         method: 'POST',
         body: formData,
         headers: {
@@ -286,8 +286,14 @@ function updateForm(itemId, action) {
 
 function buyMyBasket() {
     updateForm('', 'buy_basket');
-    submitForm();
+    return submitForm();
     // The server broadcasts the bought items over the socket once the POST is handled.
+}
+
+function confirmBuyBasket(button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    return buyMyBasket().finally(() => { button.disabled = false; });
 }
 
 // Submits one product row's own small add-to-shopping-list form via
@@ -518,6 +524,20 @@ async function refreshShoppingListRows() {
             syncGroupHeadingVisibility();
             document.getElementById('bought-count').textContent = data.bought_count;
             document.getElementById('buy-my-basket-btn').disabled = !data.has_basket_items;
+            const buyTooltip = document.getElementById('buy-basket-tooltip');
+            buyTooltip.classList.toggle('icon-tooltip', !data.has_basket_items);
+            buyTooltip.classList.toggle('tooltip-start', !data.has_basket_items);
+            if (data.has_basket_items) {
+                buyTooltip.removeAttribute('tabindex');
+                buyTooltip.removeAttribute('role');
+                buyTooltip.removeAttribute('aria-disabled');
+                buyTooltip.removeAttribute('aria-label');
+            } else {
+                buyTooltip.setAttribute('tabindex', '0');
+                buyTooltip.setAttribute('role', 'button');
+                buyTooltip.setAttribute('aria-disabled', 'true');
+                buyTooltip.setAttribute('aria-label', buyTooltip.title);
+            }
             refreshItemDetails(list, active === document.body ? pendingRowFocus : active);
             if (itemId) {
                 const row = list.querySelector(`[data-unit-ids~="${itemId}"]`)

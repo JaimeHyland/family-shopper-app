@@ -32,18 +32,18 @@
             </form>
             <div class="d-flex align-items-start gap-3 mw-100">
               <div class="d-flex flex-wrap align-items-center gap-1">
-                <button type="button" class="btn btn-outline-secondary btn-sm shopping-list-header-control{% if filter_state.categories or filter_state.shops %} shopping-list-filter-active{% endif %}" data-bs-toggle="modal" data-bs-target="#filterModal">
+                <button type="button" class="btn btn-outline-secondary btn-sm shopping-list-header-control icon-tooltip tooltip-start{% if filter_state.categories or filter_state.shops %} shopping-list-filter-active{% endif %}" title="{% t 'tooltip.show_filters' %}" data-bs-toggle="modal" data-bs-target="#filterModal">
                   Filter{% if filter_state.categories or filter_state.shops %} (active){% endif %}
                 </button>
                 {% if filter_state.categories or filter_state.shops %}
-                <a class="btn btn-link btn-sm" href="{% url 'shopping_list' family_slug=request.family.slug %}?filter_applied=1">Remove filter</a>
+                <a class="btn btn-link btn-sm icon-tooltip tooltip-start" title="{% t 'tooltip.clear_filters' %}" href="{% url 'shopping_list' family_slug=request.family.slug %}?filter_applied=1">Remove filter</a>
                 {% endif %}
               </div>
               <div class="d-flex align-items-center gap-1 flex-shrink-0">
                 <!-- Always available, regardless of whether the list is
                      "complete" - the user may decide to close it out even
                      with unpurchased or cancelled items still on it. -->
-                <button type="button" class="btn btn-outline-primary btn-sm shopping-list-header-control" data-bs-toggle="modal" data-bs-target="#listCompleteModal">
+                <button type="button" class="btn btn-outline-primary btn-sm shopping-list-header-control icon-tooltip" title="{% t 'tooltip.close_list' %}" data-bs-toggle="modal" data-bs-target="#listCompleteModal">
                   {% t "shopping_list.close_list_button" %}
                 </button>
               </div>
@@ -52,7 +52,7 @@
         </div>
       </div>
         <div class="shopping-list-action mx-3 mb-2">
-          <a href="{% url 'product_list' family_slug=request.family.slug %}" class="btn btn-primary">{% t "shopping_list.add_items" %}</a>
+          <a href="{% url 'product_list' family_slug=request.family.slug %}" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.add_items' %}">{% t "shopping_list.add_items" %}</a>
         </div>
         <form id="shopping-list-form" method="post" action="{% url 'shopping_list' family_slug=request.family.slug %}" class="w-100">
           {% csrf_token %}
@@ -65,9 +65,24 @@
           </ul>
 
           <div class="shopping-list-action mx-3 mt-3">
-            <button type="button" id="buy-my-basket-btn" class="btn btn-success" onclick="buyMyBasket()" {% if not has_basket_items %}disabled{% endif %}>{% t "shopping_list.purchase_basket" %}</button>
+            <span id="buy-basket-tooltip" title="{% t 'tooltip.buy_basket' %}"{% if not has_basket_items %} class="icon-tooltip tooltip-start" tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'tooltip.buy_basket' %}"{% endif %}><button type="button" id="buy-my-basket-btn" class="btn btn-success icon-tooltip tooltip-start" title="{% t 'tooltip.buy_basket' %}" data-bs-toggle="modal" data-bs-target="#buyBasketModal" {% if not has_basket_items %}disabled{% endif %}>{% t "shopping_list.purchase_basket" %}</button></span>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="buyBasketModal" tabindex="-1" aria-labelledby="buyBasketModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="buyBasketModalLabel">{% t "shopping_list.buy_basket.confirmation" %}</h5>
+          <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary icon-tooltip tooltip-start" data-bs-dismiss="modal" title="{% t 'tooltip.cancel_buy' %}">{% t "shopping_list.buy_basket.cancel" %}</button>
+          <button type="button" class="btn btn-success icon-tooltip" data-bs-dismiss="modal" onclick="confirmBuyBasket(this)" title="{% t 'tooltip.confirm_buy' %}">{% t "shopping_list.buy_basket.confirm" %}</button>
+        </div>
       </div>
     </div>
   </div>
@@ -77,7 +92,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="itemDetailsModalLabel"></h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+        <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body">
         <div id="itemDetailsBasketNotice" role="status" aria-live="polite"
@@ -89,12 +104,12 @@
         <div id="itemDetailsFinalConfirmation" hidden>
           <h6>{% t 'shopping_list.final_unit.title' %}</h6>
           <p>{% t 'shopping_list.final_unit.description' %}</p>
-          <button type="button" class="btn btn-secondary" id="keep-item-details-unit">{% t 'shopping_list.final_unit.dismiss' %}</button>
-          <button type="button" class="btn btn-danger" id="confirm-item-details-final-unit">{% t 'shopping_list.final_unit.confirm' %}</button>
+          <button type="button" class="btn btn-secondary icon-tooltip tooltip-start" id="keep-item-details-unit" title="{% t 'tooltip.keep_final_unit' %}">{% t 'shopping_list.final_unit.dismiss' %}</button>
+          <button type="button" class="btn btn-danger icon-tooltip" id="confirm-item-details-final-unit" title="{% t 'tooltip.remove_final_unit' %}">{% t 'shopping_list.final_unit.confirm' %}</button>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" id="itemDetailsClose" data-bs-dismiss="modal">{% t 'shopping_list.close_modal.close_aria' %}</button>
+        <button type="button" class="btn btn-secondary icon-tooltip" id="itemDetailsClose" data-bs-dismiss="modal" title="{% t 'tooltip.close_dialog' %}">{% t 'shopping_list.close_modal.close_aria' %}</button>
       </div>
     </div>
   </div>
@@ -105,14 +120,14 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="extraUnitModalLabel">{% t 'shopping_list.extra_unit.title' %}</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+        <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body" id="extraUnitModalDescription"
            data-singular="{% t 'shopping_list.extra_unit.description_one' %}"
            data-plural="{% t 'shopping_list.extra_unit.description_many' %}"></div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'shopping_list.extra_unit.dismiss' %}</button>
-        <button type="button" class="btn btn-success" id="confirm-extra-unit">{% t 'shopping_list.extra_unit.confirm' %}</button>
+        <button type="button" class="btn btn-secondary icon-tooltip tooltip-start" data-bs-dismiss="modal" title="{% t 'tooltip.cancel_extra' %}">{% t 'shopping_list.extra_unit.dismiss' %}</button>
+        <button type="button" class="btn btn-success icon-tooltip" id="confirm-extra-unit" title="{% t 'tooltip.confirm_extra' %}">{% t 'shopping_list.extra_unit.confirm' %}</button>
       </div>
     </div>
   </div>
@@ -123,12 +138,12 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="finalUnitModalLabel">{% t 'shopping_list.final_unit.title' %}</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+        <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body" id="finalUnitModalDescription">{% t 'shopping_list.final_unit.description' %}</div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'shopping_list.final_unit.dismiss' %}</button>
-        <button type="button" class="btn btn-danger" id="confirm-final-unit">{% t 'shopping_list.final_unit.confirm' %}</button>
+        <button type="button" class="btn btn-secondary icon-tooltip tooltip-start" data-bs-dismiss="modal" title="{% t 'tooltip.keep_final_unit' %}">{% t 'shopping_list.final_unit.dismiss' %}</button>
+        <button type="button" class="btn btn-danger icon-tooltip" id="confirm-final-unit" title="{% t 'tooltip.remove_final_unit' %}">{% t 'shopping_list.final_unit.confirm' %}</button>
       </div>
     </div>
   </div>
@@ -142,7 +157,7 @@
         <input type="hidden" name="filter_applied" value="1">
         <div class="modal-header">
           <h5 class="modal-title" id="filterModalLabel">Filter shopping list</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
         </div>
         <div class="px-3 pt-3">
           <fieldset class="mb-2">
@@ -189,8 +204,8 @@
           </fieldset>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-primary">Apply filter</button>
+          <button type="button" class="btn btn-secondary icon-tooltip tooltip-start" data-bs-dismiss="modal" title="{% t 'tooltip.cancel_filter' %}">Cancel</button>
+          <button type="submit" class="btn btn-primary icon-tooltip" title="{% t 'tooltip.apply_filters' %}">Apply filter</button>
         </div>
       </form>
     </div>
@@ -208,7 +223,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="listCompleteModalLabel">{% t "shopping_list.close_modal.title" %}</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+        <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body">
         <p>{% t "shopping_list.close_modal.intro" %}</p>
@@ -229,7 +244,7 @@
             </label>
             <div class="form-text">{% t "shopping_list.close_modal.carry_cancelled_help" %}</div>
           </div>
-          <button type="submit" class="btn btn-primary">{% t "shopping_list.close_modal.submit" %}</button>
+          <button type="submit" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.confirm_close_list' %}">{% t "shopping_list.close_modal.submit" %}</button>
         </form>
       </div>
       <div class="modal-footer">
@@ -237,7 +252,7 @@
           {% csrf_token %}
           <input type="hidden" name="shopping_list_id" value="{{ open_list.id }}">
           <input type="hidden" name="item_count" value="{{ list_item_count }}">
-          <button type="submit" class="btn btn-secondary">{% t "shopping_list.close_modal.not_now" %}</button>
+          <button type="submit" class="btn btn-secondary icon-tooltip" title="{% t 'tooltip.keep_list_open' %}">{% t "shopping_list.close_modal.not_now" %}</button>
         </form>
       </div>
     </div>
