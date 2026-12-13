@@ -118,6 +118,8 @@ def aggregate_unit_rows(items, family, remaining_by_product=None):
     rows = {}
     remaining = {}
     for item in items:
+        if item.cancelled:
+            item.state = 'cancelled'
         if item.state == 'ordinary' and item.put_in_basket_by_id is None:
             remaining[item.product_id] = remaining.get(item.product_id, 0) + 1
         key = (item.product_id, item.state,
@@ -134,8 +136,7 @@ def aggregate_unit_rows(items, family, remaining_by_product=None):
             rows[key] = row
         row = rows[key]
         row.unit_count += 1
-        if not item.is_extra:
-            row.required_count += 1
+        row.required_count += 1
         row.unit_ids.append(item.pk)
         for field, names in row.attribution_names.items():
             name = getattr(item, field)
@@ -483,18 +484,14 @@ def _active_list_items(family):
 
 
 def _get_active_list_item_for_product(family, product, for_update=False):
-    queryset = _active_list_items(family).filter(product=product)
+    queryset = _active_list_items(family).filter(product=product, cancelled=False)
     if for_update:
         queryset = queryset.select_for_update()
     return queryset.first()
 
 
 def _get_product_list_status(family, product_ids):
-    """Count persisted units on the open list, with bought taking precedence.
-
-    Cancelled units remain on the list, as in the existing catalogue
-    indicator; they count as unbasketed rather than disappearing.
-    """
+    """Count non-cancelled units on the open list, including historical extras."""
     if not product_ids:
         return {}
     rows = ListItem.objects.filter(
@@ -502,27 +499,23 @@ def _get_product_list_status(family, product_ids):
         shopping_list__status=ShoppingList.Status.OPEN,
         product_id__in=product_ids,
     ).order_by().values('product_id').annotate(
-        list_total_quantity=Count('pk'),
-        list_required_quantity=Count(
-            'pk', filter=Q(is_extra=False) & (
-                Q(cancelled=False) | Q(date_bought__isnull=False)
-            ),
-        ),
+        list_total_quantity=Count('pk', filter=Q(cancelled=False)),
         list_basket_quantity=Count(
             'pk', filter=Q(
                 date_bought__isnull=True, cancelled=False, in_basket=True,
             ),
         ),
         list_bought_quantity=Count(
-            'pk', filter=Q(date_bought__isnull=False),
+            'pk', filter=Q(cancelled=False, date_bought__isnull=False),
         ),
     )
     statuses = {}
     for row in rows:
         total = row['list_total_quantity']
         bought = row['list_bought_quantity']
-        row['list_unbasketed_quantity'] = (
-            total - bought - row['list_basket_quantity']
+        row['list_required_quantity'] = total
+        row['list_unbasketed_quantity'] = max(
+            0, total - bought - row['list_basket_quantity'],
         )
         # Preserve the active-quantity contract for existing consumers.
         row['on_list_quantity'] = total - bought or None
@@ -882,17 +875,18 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
         ).values('product_id').annotate(total=Count('pk')).values_list(
             'product_id', 'total',
         ))
+        product_ids = ListItem.objects.filter(
+            family=request.family, current=True, shopping_list=open_list,
+        ).values_list('product_id', flat=True).distinct()
         progress_by_product = {
-            entry['product_id']: entry
-            for entry in ListItem.objects.filter(
-                family=request.family, current=True, shopping_list=open_list,
-            ).filter(
-                Q(cancelled=False) | Q(date_bought__isnull=False),
-            ).values('product_id').annotate(
-                required=Count('pk', filter=Q(is_extra=False)),
-                basket=Count('pk', filter=Q(in_basket=True, date_bought__isnull=True)),
-                bought=Count('pk', filter=Q(date_bought__isnull=False)),
-            )
+            product_id: {
+                'required': status['list_total_quantity'],
+                'basket': status['list_basket_quantity'],
+                'bought': status['list_bought_quantity'],
+            }
+            for product_id, status in _get_product_list_status(
+                request.family, list(product_ids),
+            ).items()
         }
         shopping_list = ListItem.objects.filter(
             family=request.family, current=True, shopping_list=open_list,
@@ -917,6 +911,7 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
             family=request.family,
             shopping_list=open_list,
             current=True,
+            cancelled=False,
             date_bought__isnull=False,
         ).count()
 
@@ -1105,14 +1100,9 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
             # Under the family lock, choose exactly one eligible unit.
             if item.cancelled and item.date_bought is None:
                 return HttpResponseBadRequest("Cannot put a cancelled unit in a basket.")
-            units = ListItem.objects.filter(
-                family=request.family, shopping_list=item.shopping_list,
-                product_id=item.product_id, current=True,
-            ).filter(Q(cancelled=False) | Q(date_bought__isnull=False))
-            required = units.filter(is_extra=False).count()
-            covered = units.filter(
-                Q(date_bought__isnull=False) | Q(in_basket=True),
-            ).count()
+            status = _get_product_list_status(request.family, [item.product_id])[item.product_id]
+            required = status['list_total_quantity']
+            covered = status['list_basket_quantity'] + status['list_bought_quantity']
             if not required:
                 return HttpResponseBadRequest("No required units remain.")
             if covered >= required and action != 'confirm_extra_to_basket':
@@ -1128,21 +1118,10 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
                 put_in_basket_by__isnull=True,
             ).order_by('pk').first()
             if covered >= required:
-                # Confirmed: the shopper's extra unit raises the
-                # requirement by exactly one.
-                if eligible is None:
-                    eligible = _add_requested_unit(request, item)
-                    transaction.on_commit(
-                        lambda: broadcast_list_item_added(eligible, request.user),
-                    )
-                elif eligible.is_extra:
-                    eligible.is_extra = False
-                else:
-                    # Legacy state where extras cover an outstanding required unit.
-                    promoted = units.filter(is_extra=True).select_for_update().order_by('pk').first()
-                    if promoted is not None:
-                        promoted.is_extra = False
-                        promoted.save(update_fields=['is_extra'])
+                eligible = _add_requested_unit(request, item)
+                transaction.on_commit(
+                    lambda: broadcast_list_item_added(eligible, request.user),
+                )
             elif eligible is None:
                 return self._conflict(
                     item, request, "No eligible units remain outside baskets.",

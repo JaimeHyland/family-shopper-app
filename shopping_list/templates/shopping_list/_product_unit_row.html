@@ -44,17 +44,13 @@
           <tr><th scope="row">{% t "shopping_list.status.bought" %}</th><td><span class="unit-bought-quantity">{{ item.progress_bought_count }}</span></td></tr>
         </tbody>
       </table>
-      {% if item.cancelled_count %}<div>{% t "shopping_list.cancelled_heading" %}: {{ item.cancelled_count }}</div>{% endif %}
-      {% if item.basket_groups or item.bought_groups or item.cancelled_groups %}
+      {% if item.basket_groups or item.bought_groups %}
       <div class="unit-attributions">
         {% for group in item.basket_groups %}
         <span>{% t "shopping_list.attr.in_basket" name=group.owner_name|default:unknown_member %}: {{ group.unit_count }}</span>
         {% endfor %}
         {% for group in item.bought_groups %}
         <span>{% t "shopping_list.attr.bought" name=group.buyer_name|default:unknown_member %}: {{ group.unit_count }}</span>
-        {% endfor %}
-        {% for group in item.cancelled_groups %}
-          {% if group.cancelled_by_name %}<span>{% t "shopping_list.attr.cancelled" name=group.cancelled_by_name %}: {{ group.unit_count }}</span>{% endif %}
         {% endfor %}
       </div>
       {% endif %}

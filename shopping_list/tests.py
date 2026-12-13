@@ -2452,9 +2452,9 @@ class DuplicateProductPromptTests(TwoFamilyTestCase):
         extra.is_extra = True
         extra.save()
         response = self.client.get(self.url_a("product_list"))
-        self.assertEqual(response.context["duplicate_conflicts"][0]["on_list_quantity"], 3)
+        self.assertEqual(response.context["duplicate_conflicts"][0]["on_list_quantity"], 4)
         status = _get_product_list_status(self.family_a, [self.product_a.id])[self.product_a.id]
-        self.assertEqual(status["list_required_quantity"], 3)
+        self.assertEqual(status["list_required_quantity"], 4)
         self.assertEqual(status["list_total_quantity"], 4)
         with patch("shopping_list.views._get_product_list_status", return_value={}):
             response = self.client.get(self.url_a("product_list"))
@@ -2830,7 +2830,7 @@ class ProductCatalogueQuantityTests(TwoFamilyTestCase):
             }},
         )
 
-    def test_bought_takes_precedence_over_basket_and_cancelled(self):
+    def test_cancelled_unit_is_excluded_even_if_bought_and_basketed(self):
         self.list_item_a.date_bought = timezone.now()
         self.list_item_a.quantity_bought = 1
         self.list_item_a.in_basket = True
@@ -2840,20 +2840,20 @@ class ProductCatalogueQuantityTests(TwoFamilyTestCase):
         status = _get_product_list_status(
             self.family_a, [self.product_a.id],
         )[self.product_a.id]
-        self.assertEqual(status['list_total_quantity'], 1)
-        self.assertEqual(status['list_bought_quantity'], 1)
+        self.assertEqual(status['list_total_quantity'], 0)
+        self.assertEqual(status['list_bought_quantity'], 0)
         self.assertEqual(status['list_basket_quantity'], 0)
         self.assertEqual(status['list_unbasketed_quantity'], 0)
         self.assertIsNone(status['on_list_quantity'])
 
-    def test_cancelled_units_remain_counted_as_unbasketed(self):
+    def test_cancelled_units_are_excluded(self):
         self.list_item_a.cancelled = True
         self.list_item_a.save()
         status = _get_product_list_status(
             self.family_a, [self.product_a.id],
         )[self.product_a.id]
-        self.assertEqual(status['list_total_quantity'], 1)
-        self.assertEqual(status['list_unbasketed_quantity'], 1)
+        self.assertEqual(status['list_total_quantity'], 0)
+        self.assertEqual(status['list_unbasketed_quantity'], 0)
 
     def test_excludes_closed_noncurrent_and_other_family_units(self):
         old_list = ShoppingList.objects.create(
@@ -3009,7 +3009,7 @@ class ProductCatalogueAddFlowTests(TwoFamilyTestCase):
         }
         self.assertEqual(products_by_id[self.product_a.id].on_list_quantity, 2) # noqa
 
-    def test_cancelled_item_still_counts_toward_the_indicator(self):
+    def test_cancelled_item_does_not_count_toward_the_indicator(self):
         self.list_item_a.cancelled = True
         self.list_item_a.save()
 
@@ -3020,7 +3020,7 @@ class ProductCatalogueAddFlowTests(TwoFamilyTestCase):
             product.id: product
             for product in response.context["product_list"]
         }
-        self.assertEqual(products_by_id[self.product_a.id].on_list_quantity, 1) # noqa
+        self.assertIsNone(products_by_id[self.product_a.id].on_list_quantity)
 
     def test_bought_item_no_longer_counts_toward_the_indicator(self):
         self.list_item_a.date_bought = timezone.now()
@@ -5270,7 +5270,7 @@ class ItemAttributionTests(TwoFamilyTestCase):
 
     # --- Cancel / uncancel ---
 
-    def test_cancel_records_who_and_displays_it(self):
+    def test_cancel_records_who_without_displaying_cancelled_count(self):
         self.act(self.member_a, self.list_item_a, "cancel")
         self.list_item_a.refresh_from_db()
         self.assertTrue(self.list_item_a.cancelled)
@@ -5280,8 +5280,8 @@ class ItemAttributionTests(TwoFamilyTestCase):
         self.assertIsNone(self.list_item_a.put_in_basket_by)
 
         row = self.row(self.page(self.admin_a), self.list_item_a)
-        self.assertIn('data-state="cancelled"', row)
-        self.assertIn("Cancelled by member_a", row)
+        self.assertIn('data-state="ordinary"', row)
+        self.assertNotIn("Cancelled by member_a", row)
         self.assertNotIn("member-color", row)
         self.assertNotIn("Bought by", row)
 

@@ -1349,7 +1349,7 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         added.refresh_from_db()
         self.assertTrue(added.in_basket)
 
-    def test_historical_extra_keeps_required_quantity_until_confirmed(self):
+    def test_historical_extra_is_required_and_can_be_basketed_again(self):
         self.action(self.list_item_a, 'add_to_basket')
         extra = add_test_units(self.list_item_a, 1)[0]
         extra.is_extra = True
@@ -1357,19 +1357,91 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         extra.put_in_basket_by = self.member_a
         extra.save()
         row = self.client.get(self.url).context['shopping_list'][0]
-        self.assertEqual((row.on_list_count, row.required_quantity), (2, 1))
+        self.assertEqual((row.on_list_count, row.required_quantity), (2, 2))
 
         self.action(extra, 'remove_from_basket')
         row = self.client.get(self.url).context['shopping_list'][0]
-        self.assertEqual((row.required_quantity, row.outstanding_quantity), (1, 0))
-        self.assertEqual(row.progress_state, 'complete')
+        self.assertEqual((row.required_quantity, row.outstanding_quantity), (2, 1))
+        self.assertEqual(row.progress_state, 'partial')
 
-        self.assertEqual(self.action(self.list_item_a, 'add_to_basket').status_code, 409)
-        self.action(self.list_item_a, 'confirm_extra_to_basket')
+        self.assertEqual(self.action(self.list_item_a, 'add_to_basket').status_code, 302)
         extra.refresh_from_db()
-        self.assertFalse(extra.is_extra)
+        self.assertTrue(extra.is_extra)
         self.assertTrue(extra.in_basket)
         self.assertEqual(ListItem.objects.filter(product=self.product_a).count(), 2)
+
+    def test_mixed_cancelled_and_extra_counts_match_products_and_basket_confirmation(self):
+        from html import escape
+        from .templatetags.i18n_json import _load_catalog
+
+        units = [self.list_item_a] + add_test_units(self.list_item_a, 5)
+        for unit in units[:2]:
+            unit.date_bought = timezone.now()
+            unit.quantity_bought = 1
+            unit.save()
+        for unit in units[2:5]:
+            unit.in_basket = True
+            unit.put_in_basket_by = self.member_a
+            unit.save()
+        units[4].is_extra = True
+        units[4].save()
+        units[5].cancelled = True
+        units[5].save()
+
+        row = self.client.get(self.url).context['shopping_list'][0]
+        product = next(p for p in self.client.get(
+            self.url_a('product_list'),
+        ).context['product_list'] if p.pk == self.product_a.pk)
+        self.assertEqual(
+            (row.required_quantity, row.outstanding_quantity,
+             row.progress_basket_count, row.progress_bought_count),
+            (5, 0, 3, 2),
+        )
+        self.assertEqual(
+            (product.list_total_quantity, product.list_unbasketed_quantity,
+             product.list_basket_quantity, product.list_bought_quantity),
+            (5, 0, 3, 2),
+        )
+        for language in ('en', 'de', 'es'):
+            catalog = _load_catalog(language)
+            products_html = self.client.get(
+                self.url_a('product_list'), HTTP_ACCEPT_LANGUAGE=language,
+            ).content.decode()
+            details = self.client.get(
+                self.url, {'rows_only': '1'}, HTTP_ACCEPT_LANGUAGE=language,
+            ).json()['rows_html'].split('<template class="item-details-template">', 1)[1]
+            for key in ('shopping_list.status.total', 'shopping_list.item_details.outstanding',
+                        'shopping_list.status.in_basket', 'shopping_list.status.bought'):
+                label = escape(catalog[key])
+                self.assertIn(label, products_html)
+                self.assertIn(label, details)
+            self.assertNotIn(escape(catalog['shopping_list.cancelled_heading']) + ':', details)
+            self.assertNotIn('Cancelled by', details)
+        self.client.post(self.url_a('add_to_shopping_list'), {
+            'selected-products': [self.product_a.pk],
+        })
+        conflicts = self.client.get(self.url_a('product_list')).context['duplicate_conflicts']
+        self.assertEqual(conflicts[0]['on_list_quantity'], 5)
+        response = self.action(units[2], 'add_to_basket')
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['required'], 5)
+        self.assertEqual(self.action(units[2], 'confirm_extra_to_basket').status_code, 302)
+        self.assertEqual(
+            self.client.get(self.url).context['shopping_list'][0].required_quantity, 6,
+        )
+        self.assertEqual(ListItem.objects.filter(product=self.product_a).count(), 7)
+        units[4].refresh_from_db()
+        self.assertTrue(units[4].is_extra)
+        self.client.post(self.url_a('resolve_shopping_list_duplicate'), {
+            'product_id': self.product_a.pk, 'choice': 'increase_quantity',
+        })
+        self.assertEqual(
+            self.client.get(self.url).context['shopping_list'][0].required_quantity, 7,
+        )
+        self.assertEqual(self.action(units[2], 'add_unit').status_code, 200)
+        self.assertEqual(
+            self.client.get(self.url).context['shopping_list'][0].required_quantity, 8,
+        )
 
     def test_bought_anchor_can_add_an_extra_and_recalculate_progress(self):
         self.action(self.list_item_a, 'add_to_basket')
@@ -1397,22 +1469,19 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         )
         self.assertEqual(ListItem.objects.filter(product=self.product_a).count(), 1)
 
-    def test_historical_bought_and_cancelled_unit_still_counts_as_bought(self):
+    def test_historical_bought_and_cancelled_unit_is_excluded(self):
         self.list_item_a.date_bought = timezone.now()
         self.list_item_a.quantity_bought = 1
         self.list_item_a.cancelled = True
         self.list_item_a.save()
-        row = self.client.get(self.url).context['shopping_list'][0]
-        self.assertEqual((row.required_quantity, row.covered_quantity), (1, 1))
-        self.assertEqual(row.progress_state, 'complete')
-        self.assertTrue(self.action(self.list_item_a, 'add_to_basket').json()[
-            'extra_confirmation_required'
-        ])
-        self.assertEqual(
-            self.action(self.list_item_a, 'confirm_extra_to_basket').status_code, 302,
-        )
+        page = self.client.get(self.url)
+        row = page.context['shopping_list'][0]
+        self.assertEqual((row.required_quantity, row.covered_quantity), (0, 0))
+        self.assertEqual(page.context['bought_unit_count'], 0)
+        self.assertEqual(row.bought_count, 0)
+        self.assertNotIn('Bought by', page.content.decode())
 
-    def test_no_basket_action_if_only_extras_remain(self):
+    def test_basket_action_available_if_only_extra_remains(self):
         extra = add_test_units(self.list_item_a, 1)[0]
         extra.is_extra = True
         extra.save()
@@ -1420,8 +1489,9 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         self.list_item_a.save()
         page = self.client.get(self.url)
         row = page.context['shopping_list'][0]
-        self.assertEqual(row.required_quantity, 0)
-        self.assertIsNone(row.put_in_basket_id)
+        self.assertEqual(row.required_quantity, 1)
+        self.assertIsNotNone(row.put_in_basket_id)
+        self.assertEqual(self.action(extra, 'add_to_basket').status_code, 302)
 
     def test_page_and_live_rows_follow_progress_and_preserve_required_count(self):
         from .templatetags.i18n_json import _load_catalog

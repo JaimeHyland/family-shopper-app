@@ -13,7 +13,7 @@
 2. The first member puts one unit in their basket. Both pages update without
    reloading: the button is darker pastel green, with no icon. The
    information icon announces "Show item details" and opens a modal titled
-   Milk. Its table shows Total on list 3, Outstanding 2, In a basket 1 and
+   Milk. Its table shows Total on list 3, Outstanding 2, In baskets 1 and
    Bought 0; shopper names and secondary controls appear below it. A basket
    containing an item appears to the right of those controls.
 3. The first member puts the remaining units in their basket. The button
@@ -60,6 +60,14 @@
     and unpurchased items can optionally be carried over; cancel without closing.
 
 ## Product and main-page controls
+
+Use a test product with two bought units, two ordinary units and one
+historical extra in baskets, and one cancelled unit. Shopping List details
+and Products both show Total on list 5, Outstanding 0, In baskets 3 and
+Bought 2; no cancelled count or attribution is shown in details. Confirm
+the figures in EN/DE/ES, after reload, and in two open tabs. Buy a basket:
+the total stays 5 while the basket and bought counts update. Close and
+clear the list and check that both tabs show only the replacement list.
 
 1. With two required units of a product, select it on Products to open
    the duplicate dialog. Leave that page open in one tab. In another tab,

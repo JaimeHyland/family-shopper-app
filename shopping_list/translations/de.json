@@ -77,7 +77,7 @@
   "shopping_list.basket_heading": "Korb",
   "shopping_list.status.total": "Insgesamt auf der Liste",
   "shopping_list.status.unassigned": "Auf der Liste",
-  "shopping_list.status.in_basket": "In einem Korb",
+  "shopping_list.status.in_basket": "In Körben",
   "shopping_list.status.bought": "Gekauft",
   "shopping_list.status.on_list": "{count} auf der Liste",
   "shopping_list.status.all_covered": "Alles abgedeckt",
