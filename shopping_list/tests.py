@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connections, transaction
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.shortcuts import resolve_url
 from django.utils import timezone
@@ -2429,6 +2429,38 @@ class DuplicateProductPromptTests(TwoFamilyTestCase):
         self.assertEqual(conflicts[0]["product"], self.product_a)
         self.assertEqual(conflicts[0]["existing_item"], self.list_item_a)
 
+    def test_duplicate_quantity_tracks_required_units_after_list_changes(self):
+        add_test_units(self.list_item_a, 1)
+        self.client.force_login(self.member_a)
+        self.client.post(self.url_a("add_to_shopping_list"), {
+            "selected-products": [self.product_a.id],
+        })
+        response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(response.context["duplicate_conflicts"][0]["on_list_quantity"], 2)
+
+        self.client.post(self.url_a("shopping_list"), {
+            "item_id": self.list_item_a.id, "action": "add_unit",
+        })
+        response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(response.context["duplicate_conflicts"][0]["on_list_quantity"], 3)
+        product = next(p for p in response.context["product_list"] if p.id == self.product_a.id)
+        self.assertEqual(product.list_total_quantity, 3)
+
+        self.list_item_a.date_bought = timezone.now()
+        self.list_item_a.save()
+        extra = add_test_units(self.list_item_a, 1)[0]
+        extra.is_extra = True
+        extra.save()
+        response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(response.context["duplicate_conflicts"][0]["on_list_quantity"], 3)
+        status = _get_product_list_status(self.family_a, [self.product_a.id])[self.product_a.id]
+        self.assertEqual(status["list_required_quantity"], 3)
+        self.assertEqual(status["list_total_quantity"], 4)
+        with patch("shopping_list.views._get_product_list_status", return_value={}):
+            response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["duplicate_conflicts"], [])
+
     def test_increasing_quantity_creates_one_additional_unit(self):
         self.client.force_login(self.member_a)
         self.client.post(self.url_a("add_to_shopping_list"), {
@@ -2525,6 +2557,34 @@ class DuplicateProductPromptTests(TwoFamilyTestCase):
             1,
         )
         # The prompt does not reappear once dismissed.
+        list_response = self.client.get(self.url_a("product_list"))
+        self.assertEqual(list_response.context["duplicate_conflicts"], [])
+
+    def test_close_and_x_dismiss_only_the_displayed_prompts(self):
+        self.client.force_login(self.member_a)
+        self.client.post(self.url_a("add_to_shopping_list"), {
+            "selected-products": [self.product_a.id],
+        })
+        unrelated = {"family_id": self.family_b.id, "product_id": self.product_b.id}
+        session = self.client.session
+        session["pending_shopping_list_duplicates"].append(unrelated)
+        session.save()
+
+        page = self.client.get(self.url_a("product_list")).content.decode()
+        self.assertIn('id="duplicateDismissAllForm"', page)
+        self.assertEqual(page.count('form="duplicateDismissAllForm"'), 2)
+
+        response = self.client.post(
+            self.url_a("dismiss_shopping_list_duplicate"),
+            {"product_id": [self.product_a.id]},
+        )
+
+        self.assertRedirects(response, self.url_a("product_list"))
+        self.assertEqual(
+            self.client.session["pending_shopping_list_duplicates"], [unrelated],
+        )
+        self.list_item_a.refresh_from_db()
+        self.assertEqual(self.list_item_a.quantity_required, 1)
         list_response = self.client.get(self.url_a("product_list"))
         self.assertEqual(list_response.context["duplicate_conflicts"], [])
 
@@ -2762,6 +2822,7 @@ class ProductCatalogueQuantityTests(TwoFamilyTestCase):
             _get_product_list_status(self.family_a, [self.product_a.id]),
             {self.product_a.id: {
                 'on_list_quantity': 3,
+                'list_required_quantity': 4,
                 'list_total_quantity': 4,
                 'list_unbasketed_quantity': 1,
                 'list_basket_quantity': 2,
@@ -3111,6 +3172,31 @@ class ProductCatalogueStatusWebSocketTests(
                 status_messages[0]["product_id"], self.product_a.id,
             )
             self.assertEqual(status_messages[0]["on_list_quantity"], 2)
+        finally:
+            await communicator.disconnect()
+
+    @override_settings(CHANNEL_LAYERS={
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+    })
+    async def test_shopping_list_quantity_changes_broadcast_required_quantity(self):
+        await sync_to_async(add_test_units)(self.list_item_a, 1)
+        communicator = await self._connect(self.family_a, self.member_a)
+        try:
+            await sync_to_async(self.client.force_login)(self.member_a)
+            await sync_to_async(self.client.post)(self.url_a("shopping_list"), {
+                "item_id": self.list_item_a.id, "action": "add_unit",
+            })
+            messages = [await communicator.receive_json_from() for _ in range(2)]
+            status = next(m for m in messages if m["type"] == "product_list_status")
+            self.assertEqual(status["product_id"], self.product_a.id)
+            self.assertEqual(status["list_required_quantity"], 3)
+            for action, expected in (("cancel", 2), ("uncancel", 3)):
+                await sync_to_async(self.client.post)(self.url_a("shopping_list"), {
+                    "item_id": self.list_item_a.id, "action": action,
+                })
+                messages = [await communicator.receive_json_from() for _ in range(2)]
+                status = next(m for m in messages if m["type"] == "product_list_status")
+                self.assertEqual(status["list_required_quantity"], expected)
         finally:
             await communicator.disconnect()
 

@@ -21,7 +21,7 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.contrib.auth.decorators import login_required
 from django.db import transaction, IntegrityError
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q
 from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
@@ -339,6 +339,7 @@ def broadcast_product_list_status(family, product, user):
                 'type': 'product_list_status',
                 'product_id': product.id,
                 'on_list_quantity': status.get('on_list_quantity'),
+                'list_required_quantity': status.get('list_required_quantity', 0),
                 'list_total_quantity': status.get('list_total_quantity', 0),
                 'list_unbasketed_quantity': status.get(
                     'list_unbasketed_quantity', 0,
@@ -488,23 +489,6 @@ def _get_active_list_item_for_product(family, product, for_update=False):
     return queryset.first()
 
 
-def _get_active_quantities_for_products(family, product_ids):
-    """Maps product_id -> aggregate active quantity, using exactly the
-    same "active" rule as _get_active_list_item_for_product. Summed
-    rather than read from a single row, so a product that somehow has
-    more than one active row (the application-level duplicate check
-    doesn't enforce this at the database level) still gets a correct,
-    non-misleading total rather than an arbitrary single row's figure.
-    Products with no active rows are simply absent from the result.
-    """
-    if not product_ids:
-        return {}
-    rows = _active_list_items(family).filter(
-        product_id__in=product_ids,
-    ).values('product_id').annotate(total=Sum('quantity_required'))
-    return {row['product_id']: row['total'] for row in rows}
-
-
 def _get_product_list_status(family, product_ids):
     """Count persisted units on the open list, with bought taking precedence.
 
@@ -519,6 +503,11 @@ def _get_product_list_status(family, product_ids):
         product_id__in=product_ids,
     ).order_by().values('product_id').annotate(
         list_total_quantity=Count('pk'),
+        list_required_quantity=Count(
+            'pk', filter=Q(is_extra=False) & (
+                Q(cancelled=False) | Q(date_bought__isnull=False)
+            ),
+        ),
         list_basket_quantity=Count(
             'pk', filter=Q(
                 date_bought__isnull=True, cancelled=False, in_basket=True,
@@ -587,17 +576,17 @@ def get_pending_duplicate_conflicts(request):
             changed = True
             continue
 
-        still_pending.append(entry)
-        # The aggregate (not just existing_item's own quantity_required)
-        # is shown, so the prompt can never understate what's already
-        # requested if more than one active row somehow exists.
-        on_list_quantity = _get_active_quantities_for_products(
+        status = _get_product_list_status(
             request.family, [product.id],
         ).get(product.id)
+        if status is None:
+            changed = True
+            continue
+        still_pending.append(entry)
         conflicts.append({
             'product': product,
             'existing_item': existing_item,
-            'on_list_quantity': on_list_quantity,
+            'on_list_quantity': status['list_required_quantity'],
         })
 
     if changed:
@@ -1190,7 +1179,10 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
         transaction.on_commit(
             lambda: broadcast_list_item_update(item, request.user),
         )
-        if action in ('add_to_basket', 'confirm_extra_to_basket', 'remove_from_basket'):
+        if action in (
+            'add_to_basket', 'confirm_extra_to_basket', 'remove_from_basket',
+            'cancel', 'uncancel',
+        ):
             transaction.on_commit(
                 lambda: broadcast_product_list_status(
                     request.family, item.product, request.user,
@@ -1844,9 +1836,9 @@ class DismissShoppingListDuplicateView(FamilyMembershipRequiredMixin, View):
     making any change to the shopping list."""
 
     def post(self, request, *args, **kwargs):
-        raw_product_id = request.POST.get('product_id', '')
-        if raw_product_id.isdigit():
-            _clear_pending_duplicate(request, int(raw_product_id))
+        for raw_product_id in request.POST.getlist('product_id'):
+            if raw_product_id.isdigit():
+                _clear_pending_duplicate(request, int(raw_product_id))
         return redirect(
             'product_list', family_slug=request.family.slug,
         )

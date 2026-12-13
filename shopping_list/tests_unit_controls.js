@@ -11,7 +11,32 @@ function compatibilitySource() {
         template.indexOf('function submitForm()'));
 }
 
-test('product quantity breakdown updates live and hides only when total is zero', () => {
+test('buy basket confirmation submits once until the request finishes', async () => {
+    const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
+    const source = template.slice(
+        template.indexOf('function confirmBuyBasket('),
+        template.indexOf('// Submits one product row'),
+    );
+    let resolvePurchase;
+    let purchases = 0;
+    const context = vm.createContext({
+        buyMyBasket: () => {
+            purchases++;
+            return new Promise(resolve => { resolvePurchase = resolve; });
+        },
+    });
+    vm.runInContext(source, context);
+    const button = {disabled: false};
+    const purchase = context.confirmBuyBasket(button);
+    context.confirmBuyBasket(button);
+    assert.equal(purchases, 1);
+    assert.equal(button.disabled, true);
+    resolvePurchase();
+    await purchase;
+    assert.equal(button.disabled, false);
+});
+
+test('product quantity and duplicate prompt update live, including a filtered row', () => {
     const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
     const source = template.slice(
         template.indexOf('function updateProductListStatus('),
@@ -28,10 +53,17 @@ test('product quantity breakdown updates live and hides only when total is zero'
             remove: name => hidden.delete(name),
         },
     };
+    const conflictElements = {
+        '.duplicate-required-quantity': {textContent: ''},
+        '.duplicate-next-quantity': {textContent: ''},
+    };
     let rendered = true;
     const context = vm.createContext({
         document: {
             querySelector: selector => {
+                if (selector === ".duplicate-product-conflict[data-product-id='7']") {
+                    return {querySelector: name => conflictElements[name]};
+                }
                 assert.equal(selector, ".product-row[data-product-id='7']");
                 return rendered ? {
                     querySelector: name => elements[name],
@@ -40,14 +72,17 @@ test('product quantity breakdown updates live and hides only when total is zero'
         },
     });
     vm.runInContext(source, context);
-    for (const [total, unbasketed, basket, bought] of [
-        [3, 1, 2, 0], [3, 1, 1, 1], [3, 0, 0, 3], [0, 0, 0, 0],
+    for (const [total, required, unbasketed, basket, bought] of [
+        [2, 2, 2, 0, 0], [3, 3, 3, 0, 0], [4, 3, 1, 2, 1], [0, 0, 0, 0, 0],
     ]) {
         context.updateProductListStatus({
             product_id: 7, list_total_quantity: total,
+            list_required_quantity: required,
             list_unbasketed_quantity: unbasketed,
             list_basket_quantity: basket, list_bought_quantity: bought,
         });
+        assert.equal(conflictElements['.duplicate-required-quantity'].textContent, required);
+        assert.equal(conflictElements['.duplicate-next-quantity'].textContent, required + 1);
         assert.equal(elements['.on-list-quantity'].textContent, total);
         assert.equal(elements['.on-list-unbasketed-quantity'].textContent, unbasketed);
         assert.equal(elements['.on-list-basket-quantity'].textContent, basket);
@@ -55,7 +90,25 @@ test('product quantity breakdown updates live and hides only when total is zero'
         assert.equal(hidden.has('d-none'), total === 0);
     }
     rendered = false;
-    assert.doesNotThrow(() => context.updateProductListStatus({product_id: 7}));
+    context.updateProductListStatus({product_id: 7, list_required_quantity: 3});
+    assert.equal(conflictElements['.duplicate-required-quantity'].textContent, 3);
+});
+
+test('Products restored from browser history reloads current quantities', () => {
+    const template = readFileSync(join(__dirname, 'templates/shopping_list/product_list.html'), 'utf8');
+    const source = template.slice(template.indexOf("window.addEventListener('pageshow'"),
+        template.indexOf('</script>', template.indexOf("window.addEventListener('pageshow'")));
+    let handler, reloads = 0;
+    vm.runInNewContext(source, {
+        window: {
+            addEventListener: (event, callback) => { assert.equal(event, 'pageshow'); handler = callback; },
+            location: {reload: () => { reloads++; }},
+        },
+    });
+    handler({persisted: false});
+    assert.equal(reloads, 0);
+    handler({persisted: true});
+    assert.equal(reloads, 1);
 });
 test('empty category/shop headings are hidden once every row beneath them is hidden', () => {
     const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
@@ -218,13 +271,26 @@ test('live product row refresh serializes updates and restores focus by product'
             } : null;
         },
     };
+    const tooltipClasses = new Set();
+    const tooltipAttributes = new Map();
+    const tooltipTransitions = [];
+    const tooltip = {
+        title: 'Mark everything in your basket as bought.',
+        classList: {toggle: (name, enabled) => {
+            tooltipTransitions.push([name, enabled]);
+            if (enabled) tooltipClasses.add(name); else tooltipClasses.delete(name);
+        }},
+        setAttribute: (name, value) => tooltipAttributes.set(name, value),
+        removeAttribute: name => tooltipAttributes.delete(name),
+    };
     const fields = {
         shopping_list: list, 'bought-count': {}, 'buy-my-basket-btn': {},
+        'buy-basket-tooltip': tooltip,
     };
     const response = rows => ({
         ok: true, json: async () => ({
             shopping_list_id: 7, rows_html: rows, bought_count: 1,
-            has_basket_items: true, show_completion_suggestion: false,
+            has_basket_items: rows === 'latest', show_completion_suggestion: false,
         }),
     });
     const context = vm.createContext({
@@ -255,6 +321,12 @@ test('live product row refresh serializes updates and restores focus by product'
     assert.equal(list.innerHTML, 'latest');
     assert.equal(fields['bought-count'].textContent, 1);
     assert.equal(fields['buy-my-basket-btn'].disabled, false);
+    assert.deepEqual(tooltipTransitions, [
+        ['icon-tooltip', true], ['tooltip-start', true],
+        ['icon-tooltip', false], ['tooltip-start', false],
+    ]);
+    assert.equal(tooltipClasses.size, 0);
+    assert.equal(tooltipAttributes.size, 0);
     assert.equal(focuses, 2);
     assert.equal(headingSyncs, 2);
     assert.ok(selectors.includes('[data-product-id="9"]'));

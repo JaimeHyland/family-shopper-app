@@ -10,7 +10,7 @@ from django.db import close_old_connections, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.recorder import MigrationRecorder
 from django.db.models.query import QuerySet
-from django.test import Client, TransactionTestCase, skipUnlessDBFeature
+from django.test import Client, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
 
 from family_shopping_list.consumers import ShoppingConsumer
@@ -1032,6 +1032,9 @@ class ProductRowPresentationTests(TwoFamilyTestCase):
 
 
 class UnitWebSocketTests(TwoFamilyFixtureMixin, TransactionTestCase):
+    @override_settings(CHANNEL_LAYERS={
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+    })
     async def test_four_controls_broadcast_and_refresh_grouped_quantities(self):
         communicator = WebsocketCommunicator(ShoppingConsumer.as_asgi(), ws_path(self.family_a))
         communicator.scope['user'] = self.member_a
@@ -1062,6 +1065,9 @@ class UnitWebSocketTests(TwoFamilyFixtureMixin, TransactionTestCase):
             event = await communicator.receive_json_from()
             self.assertEqual(event['type'], 'list_item_update')
             self.assertTrue(event['cancelled'])
+            status = await communicator.receive_json_from()
+            self.assertEqual(status['type'], 'product_list_status')
+            self.assertEqual(status['list_required_quantity'], 0)
             completion = await communicator.receive_json_from()
             self.assertEqual(completion['type'], 'shopping_list_complete')
             response = await sync_to_async(self.client.get)(self.url_a('shopping_list'), {'rows_only': '1'})
@@ -1070,6 +1076,9 @@ class UnitWebSocketTests(TwoFamilyFixtureMixin, TransactionTestCase):
         finally:
             await communicator.disconnect()
 
+    @override_settings(CHANNEL_LAYERS={
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+    })
     async def test_unit_events_refresh_persisted_grouped_quantities(self):
         second = await sync_to_async(ListItem.objects.create)(
             product=self.product_a, family=self.family_a, creator=self.admin_a,
@@ -1094,7 +1103,7 @@ class UnitWebSocketTests(TwoFamilyFixtureMixin, TransactionTestCase):
                 })
                 event = await communicator.receive_json_from()
                 self.assertEqual(event['type'], 'list_item_update')
-                if action in ('add_to_basket', 'remove_from_basket'):
+                if action in ('add_to_basket', 'remove_from_basket', 'cancel', 'uncancel'):
                     status = await communicator.receive_json_from()
                     self.assertEqual(status['type'], 'product_list_status')
                 response = await sync_to_async(self.client.get)(self.url_a('shopping_list'), {

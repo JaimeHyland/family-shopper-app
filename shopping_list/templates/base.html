@@ -198,6 +198,14 @@
         var duplicateModalEl = document.getElementById('duplicateProductModal');
         if (duplicateModalEl) {
             new bootstrap.Modal(duplicateModalEl).show();
+            // Escape cancels like Close and X: dismiss the pending prompts on the server.
+            duplicateModalEl.addEventListener('keydown', function(event) {
+                var dismissForm = document.getElementById('duplicateDismissAllForm');
+                if (event.key === 'Escape' && dismissForm) {
+                    event.preventDefault();
+                    dismissForm.submit();
+                }
+            });
         }
     });
 </script>
@@ -698,6 +706,13 @@ if (extraUnitModal) {
 // No-ops on pages without a product catalogue, or for a product not
 // currently rendered on this page (e.g. filtered out).
 function updateProductListStatus(data) {
+    const conflict = document.querySelector(
+        `.duplicate-product-conflict[data-product-id='${data.product_id}']`
+    );
+    if (conflict) {
+        conflict.querySelector('.duplicate-required-quantity').textContent = data.list_required_quantity;
+        conflict.querySelector('.duplicate-next-quantity').textContent = data.list_required_quantity + 1;
+    }
     const row = document.querySelector(
         `.product-row[data-product-id='${data.product_id}']`
     );
