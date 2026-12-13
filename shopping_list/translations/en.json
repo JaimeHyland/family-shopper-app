@@ -28,8 +28,8 @@
   "tooltip.buy_basket": "Mark everything in your basket as bought.",
   "tooltip.cancel_buy": "Keep the items in your basket.",
   "tooltip.confirm_buy": "Mark everything in your basket as bought.",
-  "tooltip.keep_final_unit": "Keep the final item on the list.",
-  "tooltip.remove_final_unit": "Cancel the final item on the list.",
+  "tooltip.keep_final_unit": "Keep the required quantity unchanged.",
+  "tooltip.remove_final_unit": "Reduce the required quantity by one.",
   "tooltip.cancel_extra": "Leave the list and your basket unchanged.",
   "tooltip.confirm_extra": "Add one to your basket and increase the required quantity by one.",
   "tooltip.confirm_close_list": "Close this list and start a new one with the selected carry-over options.",
@@ -112,10 +112,11 @@
   "shopping_list.extra_unit.confirm": "Increase to {next} and add",
   "shopping_list.add_unit": "Add one item to the shopping list",
   "shopping_list.return_unit": "Return one item from my basket",
-  "shopping_list.remove_unit": "Remove one item from the shopping list",
+  "shopping_list.remove_unit": "Remove one from list and reduce the required quantity by one",
+  "shopping_list.remove_unavailable": "No outstanding unit is available to remove.",
   "shopping_list.put_unit_in_basket": "Put one item in my basket",
-  "shopping_list.final_unit.title": "Cancel the last item?",
-  "shopping_list.final_unit.description": "This is the last unbasketed unit of this product. Do you want to cancel it?",
+  "shopping_list.final_unit.title": "Remove one from the list?",
+  "shopping_list.final_unit.description": "This is the last outstanding unit of this product. Remove it and reduce the required quantity by one?",
   "shopping_list.final_unit.dismiss": "Keep item",
-  "shopping_list.final_unit.confirm": "Cancel item"
+  "shopping_list.final_unit.confirm": "Remove one"
 }

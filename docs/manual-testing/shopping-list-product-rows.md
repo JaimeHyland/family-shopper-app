@@ -86,3 +86,12 @@ clear the list and check that both tabs show only the replacement list.
    including their dialogs and navigation, hover and keyboard-focus the
    buttons. Check each description is readable, icon-only controls have
    accessible names, and a single tap still activates enabled controls.
+5. With at least two outstanding units, remove one using Shopping List
+   details and one using the Products minus control. Both pages update live
+   and each action reduces the total by exactly one. With one outstanding
+   unit left, cancel and then confirm the removal dialog.
+6. With all remaining units in baskets or bought, check removal is
+   unavailable and the disabled control explains why. Return a basket
+   unit to the list: removal becomes available again on both pages. Check
+   EN/DE/ES labels and race a confirmed last-unit removal against another
+   shopper's basket action; only one action may succeed.

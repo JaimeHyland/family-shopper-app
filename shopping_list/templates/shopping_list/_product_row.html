@@ -15,6 +15,19 @@
       </span>
     </button>
   </form>
+  {% if request.family_membership.is_family_admin or request.family_membership.can_remove_list %}
+  <span class="product-remove-control{% if not product.list_removable_item_id %} icon-tooltip tooltip-start{% endif %}{% if not product.list_total_quantity %} d-none{% endif %}"
+        data-enabled-title="{% t 'shopping_list.remove_unit' %}"
+        data-disabled-title="{% t 'shopping_list.remove_unavailable' %}"
+        title="{% if product.list_removable_item_id %}{% t 'shopping_list.remove_unit' %}{% else %}{% t 'shopping_list.remove_unavailable' %}{% endif %}"
+        {% if not product.list_removable_item_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'shopping_list.remove_unavailable' %}"{% endif %}>
+    <button type="button" class="btn btn-outline-secondary btn-sm product-remove-btn icon-tooltip tooltip-start" data-basket-action="remove_unit"
+            data-item-id="{{ product.list_removable_item_id|default_if_none:'' }}"
+            aria-label="{{ product.product_name }}: {% t 'shopping_list.remove_unit' %}"
+            title="{% t 'shopping_list.remove_unit' %}"
+            {% if not product.list_removable_item_id %}disabled{% endif %}>&minus;</button>
+  </span>
+  {% endif %}
   <a href="{% url 'product_detail' family_slug=request.family.slug slug=product.slug %}" class="product-info-link px-3 py-2 icon-tooltip" aria-label="{% t 'tooltip.product_details_for' name=product.product_name %}" title="{% t 'tooltip.product_details' %}">
     <i class="fas fa-info-circle" aria-hidden="true"></i>
   </a>

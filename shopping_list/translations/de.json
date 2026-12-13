@@ -28,8 +28,8 @@
   "tooltip.buy_basket": "Alle Artikel in deinem Korb als gekauft markieren.",
   "tooltip.cancel_buy": "Die Artikel in deinem Korb lassen.",
   "tooltip.confirm_buy": "Alle Artikel in deinem Korb als gekauft markieren.",
-  "tooltip.keep_final_unit": "Den letzten Artikel auf der Liste behalten.",
-  "tooltip.remove_final_unit": "Den letzten Artikel auf der Liste stornieren.",
+  "tooltip.keep_final_unit": "Die benötigte Menge unverändert lassen.",
+  "tooltip.remove_final_unit": "Die benötigte Menge um eins verringern.",
   "tooltip.cancel_extra": "Liste und Korb unverändert lassen.",
   "tooltip.confirm_extra": "Einen in deinen Korb legen und die benötigte Menge um eins erhöhen.",
   "tooltip.confirm_close_list": "Diese Liste schließen und mit den gewählten Übernahmen eine neue beginnen.",
@@ -112,10 +112,11 @@
   "shopping_list.extra_unit.confirm": "Auf {next} erhöhen und hinzufügen",
   "shopping_list.add_unit": "Einen Artikel zur Einkaufsliste hinzufügen",
   "shopping_list.return_unit": "Einen Artikel aus meinem Korb zurücklegen",
-  "shopping_list.remove_unit": "Einen Artikel von der Einkaufsliste entfernen",
+  "shopping_list.remove_unit": "Einen Artikel von der Liste entfernen und die benötigte Menge um eins verringern",
+  "shopping_list.remove_unavailable": "Kein offener Artikel kann entfernt werden.",
   "shopping_list.put_unit_in_basket": "Einen Artikel in meinen Korb legen",
-  "shopping_list.final_unit.title": "Letzten Artikel stornieren?",
-  "shopping_list.final_unit.description": "Dies ist die letzte Einheit dieses Produkts außerhalb der Körbe. Möchtest du sie stornieren?",
+  "shopping_list.final_unit.title": "Einen Artikel von der Liste entfernen?",
+  "shopping_list.final_unit.description": "Dies ist der letzte offene Artikel dieses Produkts. Möchtest du ihn entfernen und die benötigte Menge um eins verringern?",
   "shopping_list.final_unit.dismiss": "Artikel behalten",
-  "shopping_list.final_unit.confirm": "Artikel stornieren"
+  "shopping_list.final_unit.confirm": "Einen entfernen"
 }

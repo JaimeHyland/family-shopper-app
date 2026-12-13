@@ -580,8 +580,10 @@ async function refreshShoppingListRows() {
 }
 
 let finalUnitId = null;
+let finalUnitConfirmed = false;
 function showFinalUnitModal(itemId) {
     finalUnitId = itemId;
+    finalUnitConfirmed = false;
     if (openItemDetailsProductId !== null) {
         document.getElementById('itemDetailsFinalConfirmation').hidden = false;
         document.getElementById('keep-item-details-unit').focus();
@@ -620,6 +622,10 @@ const finalUnitModal = document.getElementById('finalUnitModal');
 if (finalUnitModal) {
     finalUnitModal.addEventListener('hidden.bs.modal', function() {
         finalUnitId = null;
+        if (!finalUnitConfirmed && !document.getElementById('shopping_list') && pendingRowFocus) {
+            pendingRowFocus.disabled = !pendingRowFocus.dataset.itemId;
+        }
+        finalUnitConfirmed = false;
         // Dismissal only resynchronizes the display; it never submits a mutation.
         refreshShoppingListRows();
     });
@@ -629,6 +635,7 @@ if (finalUnitModal) {
         }
         const itemId = finalUnitId;
         finalUnitId = null;
+        finalUnitConfirmed = true;
         getBootstrapInstance(bootstrap.Modal, finalUnitModal).hide();
         updateForm(itemId, 'cancel_final_unit');
         submitForm();
@@ -727,6 +734,29 @@ function updateProductListStatus(data) {
     row.querySelector('.on-list-unbasketed-quantity').textContent = data.list_unbasketed_quantity; // eslint-disable-line
     row.querySelector('.on-list-basket-quantity').textContent = data.list_basket_quantity; // eslint-disable-line
     row.querySelector('.on-list-bought-quantity').textContent = data.list_bought_quantity; // eslint-disable-line
+    const removeControl = row.querySelector('.product-remove-control');
+    if (removeControl) {
+        const button = removeControl.querySelector('.product-remove-btn');
+        const removable = data.list_removable_item_id != null;
+        button.disabled = !removable;
+        button.dataset.itemId = data.list_removable_item_id || '';
+        removeControl.classList.toggle('d-none', !data.list_total_quantity);
+        removeControl.classList.toggle('icon-tooltip', !removable);
+        removeControl.classList.toggle('tooltip-start', !removable);
+        removeControl.title = removable
+            ? removeControl.dataset.enabledTitle : removeControl.dataset.disabledTitle;
+        if (removable) {
+            removeControl.removeAttribute('tabindex');
+            removeControl.removeAttribute('role');
+            removeControl.removeAttribute('aria-disabled');
+            removeControl.removeAttribute('aria-label');
+        } else {
+            removeControl.setAttribute('tabindex', '0');
+            removeControl.setAttribute('role', 'button');
+            removeControl.setAttribute('aria-disabled', 'true');
+            removeControl.setAttribute('aria-label', removeControl.title);
+        }
+    }
     if (data.list_total_quantity) {
         badge.classList.remove('d-none');
     } else {
@@ -782,8 +812,7 @@ socket.onmessage = function(event) {
 
     if (data.type === 'product_list_status') {
         updateProductListStatus(data);
-        // Quantity changes include deletion, whose unit no longer has a
-        // row to update. Refresh from persisted state on every client.
+        // A quantity change can remove a visible row; refresh every client.
         refreshShoppingListRows();
         return;
     }

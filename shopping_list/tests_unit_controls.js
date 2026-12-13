@@ -53,6 +53,16 @@ test('product quantity and duplicate prompt update live, including a filtered ro
             remove: name => hidden.delete(name),
         },
     };
+    const removeButton = {disabled: false, dataset: {}};
+    const removeAttributes = {};
+    const removeControl = {
+        dataset: {enabledTitle: 'Remove', disabledTitle: 'Unavailable'},
+        classList: {toggle: (name, value) => { removeAttributes[name] = value; }},
+        setAttribute: (name, value) => { removeAttributes[name] = value; },
+        removeAttribute: name => { delete removeAttributes[name]; },
+        querySelector: () => removeButton,
+    };
+    elements['.product-remove-control'] = removeControl;
     const conflictElements = {
         '.duplicate-required-quantity': {textContent: ''},
         '.duplicate-next-quantity': {textContent: ''},
@@ -80,6 +90,7 @@ test('product quantity and duplicate prompt update live, including a filtered ro
             list_required_quantity: required,
             list_unbasketed_quantity: unbasketed,
             list_basket_quantity: basket, list_bought_quantity: bought,
+            list_removable_item_id: unbasketed ? 42 : null,
         });
         assert.equal(conflictElements['.duplicate-required-quantity'].textContent, required);
         assert.equal(conflictElements['.duplicate-next-quantity'].textContent, required + 1);
@@ -88,6 +99,10 @@ test('product quantity and duplicate prompt update live, including a filtered ro
         assert.equal(elements['.on-list-basket-quantity'].textContent, basket);
         assert.equal(elements['.on-list-bought-quantity'].textContent, bought);
         assert.equal(hidden.has('d-none'), total === 0);
+        assert.equal(removeButton.disabled, !unbasketed);
+        assert.equal(removeButton.dataset.itemId, unbasketed ? 42 : '');
+        assert.equal(removeControl.title, unbasketed ? 'Remove' : 'Unavailable');
+        assert.equal(removeAttributes['d-none'], total === 0);
     }
     rendered = false;
     context.updateProductListStatus({product_id: 7, list_required_quantity: 3});

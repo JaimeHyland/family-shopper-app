@@ -6,6 +6,12 @@
 {% block content %}
 
 <div class="product-list-page">
+<form id="shopping-list-form" method="post" action="{% url 'shopping_list' family_slug=request.family.slug %}" hidden>
+  {% csrf_token %}
+  <input type="hidden" id="item-id" name="item_id">
+  <input type="hidden" id="action-type" name="action">
+</form>
+{% include "shopping_list/_final_unit_modal.html" %}
 <div class="col-12 mt-3">
   <div class="row justify-content-center">
     <div class="col-lg-8">

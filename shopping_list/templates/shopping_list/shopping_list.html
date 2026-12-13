@@ -133,21 +133,7 @@
   </div>
 </div>
 
-<div class="modal fade" id="finalUnitModal" tabindex="-1" aria-labelledby="finalUnitModalLabel" aria-describedby="finalUnitModalDescription" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="finalUnitModalLabel">{% t 'shopping_list.final_unit.title' %}</h5>
-        <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
-      </div>
-      <div class="modal-body" id="finalUnitModalDescription">{% t 'shopping_list.final_unit.description' %}</div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary icon-tooltip tooltip-start" data-bs-dismiss="modal" title="{% t 'tooltip.keep_final_unit' %}">{% t 'shopping_list.final_unit.dismiss' %}</button>
-        <button type="button" class="btn btn-danger icon-tooltip" id="confirm-final-unit" title="{% t 'tooltip.remove_final_unit' %}">{% t 'shopping_list.final_unit.confirm' %}</button>
-      </div>
-    </div>
-  </div>
-</div>
+{% include "shopping_list/_final_unit_modal.html" %}
 
 <!-- Modal to allow the user to filter the shopping list by category/shop -->
 <div class="modal fade" id="filterModal" tabindex="-1" aria-labelledby="filterModalLabel" aria-hidden="true">

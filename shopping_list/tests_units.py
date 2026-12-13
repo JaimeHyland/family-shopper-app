@@ -181,7 +181,7 @@ class UnitControlTests(TwoFamilyTestCase):
         self.assertEqual({a for a, b in own.items() if 'disabled' not in b}, {'add_unit', 'add_to_basket', 'remove_from_basket'})
         expected = {
             'add_unit': 'Add one item to the shopping list',
-            'remove_unit': 'Remove one item from the shopping list',
+            'remove_unit': 'Remove one from list and reduce the required quantity by one',
             'add_to_basket': 'Add one to basket',
             'remove_from_basket': 'Return one item from my basket',
         }
@@ -209,7 +209,9 @@ class UnitControlTests(TwoFamilyTestCase):
         self.action(self.list_item_a, 'uncancel')
         self.action(self.list_item_a, 'add_to_basket')
         self.client.post(self.url_a('shopping_list'), {'action': 'buy_basket'})
-        self.assertEqual(set(self.controls()), {'add_to_basket'})
+        bought = self.controls()
+        self.assertEqual(set(bought), {'add_to_basket', 'remove_unit'})
+        self.assertIn('disabled', bought['remove_unit'])
 
     def test_disabled_controls_and_modal_are_accessible_and_localized(self):
         self.action(self.list_item_a, 'add_to_basket')
@@ -220,6 +222,7 @@ class UnitControlTests(TwoFamilyTestCase):
             catalog = _load_catalog(language)
             page = self.client.get(self.url_a('shopping_list'), HTTP_ACCEPT_LANGUAGE=language)
             html = page.content.decode()
+            self.assertIn(escape(catalog['shopping_list.remove_unavailable']), html)
             keys = dict(add_unit='add_unit', remove_unit='remove_unit', add_to_basket='add_one_to_basket', remove_from_basket='return_unit')
             for action, button in self.controls(language).items():
                 self.assertEqual(button['title'], catalog['shopping_list.' + keys[action]])
@@ -278,12 +281,14 @@ class UnitControlTests(TwoFamilyTestCase):
                    for owner in (self.member_a, self.admin_a)]
         before = list(ListItem.objects.filter(pk__in=[u.pk for u in baskets]).order_by('pk').values())
         self.assertEqual(self.action(self.list_item_a, 'remove_unit').status_code, 200)
-        self.assertFalse(ListItem.objects.filter(pk=self.list_item_a.pk).exists())
+        self.list_item_a.refresh_from_db()
+        self.assertTrue(self.list_item_a.cancelled)
+        self.assertEqual(self.list_item_a.cancelled_by, self.member_a)
         page = self.client.get(self.url_a('shopping_list'))
         self.assertEqual(len(page.context['shopping_list']), 1)
         row = page.context['shopping_list'][0]
         self.assertEqual((row.unit_count, row.unassigned_count, row.basket_count),
-                         (3, 1, 2))
+                         (4, 1, 2))
         self.assertEqual(self.action(ordinary, 'remove_unit').status_code, 409)
         self.assertEqual(self.action(ordinary, 'cancel_final_unit').status_code, 200)
         page = self.client.get(self.url_a('shopping_list'))
@@ -308,6 +313,69 @@ class UnitControlTests(TwoFamilyTestCase):
         self.assertIsNone(self.list_item_a.restored_by)
         self.assertEqual(ListItem.objects.filter(pk=other.pk).values().get(), snapshot[-1])
 
+    def test_returned_unit_is_removable_but_basketed_and_bought_are_not(self):
+        self.assertEqual(self.action(self.list_item_a, 'add_to_basket').status_code, 302)
+        product = next(p for p in self.client.get(
+            self.url_a('product_list'),
+        ).context['product_list'] if p.pk == self.product_a.pk)
+        self.assertIsNone(product.list_removable_item_id)
+        self.assertEqual(self.action(self.list_item_a, 'remove_unit').status_code, 403)
+
+        self.assertEqual(self.action(self.list_item_a, 'remove_from_basket').status_code, 302)
+        product = next(p for p in self.client.get(
+            self.url_a('product_list'),
+        ).context['product_list'] if p.pk == self.product_a.pk)
+        self.assertEqual(product.list_removable_item_id, self.list_item_a.pk)
+        self.assertEqual(self.action(self.list_item_a, 'remove_unit').status_code, 409)
+        self.assertEqual(self.action(self.list_item_a, 'cancel_final_unit').status_code, 200)
+        self.list_item_a.refresh_from_db()
+        self.assertTrue(self.list_item_a.cancelled)
+
+        bought = self.unit(date_bought=timezone.now(), quantity_bought=1)
+        product = next(p for p in self.client.get(
+            self.url_a('product_list'),
+        ).context['product_list'] if p.pk == self.product_a.pk)
+        self.assertIsNone(product.list_removable_item_id)
+        self.assertEqual(self.action(bought, 'remove_unit').status_code, 409)
+
+    def test_claim_prevents_stale_confirmed_removal(self):
+        self.assertEqual(self.action(self.list_item_a, 'remove_unit').status_code, 409)
+        self.client.force_login(self.admin_a)
+        self.assertEqual(self.action(self.list_item_a, 'add_to_basket').status_code, 302)
+        self.client.force_login(self.member_a)
+        self.assertEqual(self.action(self.list_item_a, 'cancel_final_unit').status_code, 403)
+        self.list_item_a.refresh_from_db()
+        self.assertTrue(self.list_item_a.in_basket)
+        self.assertFalse(self.list_item_a.cancelled)
+
+    def test_confirmed_removal_prevents_stale_claim(self):
+        self.assertEqual(self.action(self.list_item_a, 'remove_unit').status_code, 409)
+        self.assertEqual(self.action(self.list_item_a, 'cancel_final_unit').status_code, 200)
+        self.client.force_login(self.admin_a)
+        self.assertEqual(self.action(self.list_item_a, 'add_to_basket').status_code, 400)
+        self.list_item_a.refresh_from_db()
+        self.assertTrue(self.list_item_a.cancelled)
+        self.assertFalse(self.list_item_a.in_basket)
+
+    def test_products_remove_control_is_localized_and_reflects_eligibility(self):
+        from html import escape
+        from .templatetags.i18n_json import _load_catalog
+
+        for language in ('en', 'de', 'es'):
+            catalog = _load_catalog(language)
+            html = self.client.get(
+                self.url_a('product_list'), HTTP_ACCEPT_LANGUAGE=language,
+            ).content.decode()
+            self.assertIn(escape(catalog['shopping_list.remove_unit']), html)
+            self.assertIn(escape(catalog['shopping_list.remove_unavailable']), html)
+            self.assertIn(f'data-item-id="{self.list_item_a.pk}"', html)
+            self.assertIn('id="finalUnitModal"', html)
+        self.action(self.list_item_a, 'add_to_basket')
+        html = self.client.get(self.url_a('product_list')).content.decode()
+        control = html.split('class="product-remove-control', 1)[1].split('</span>', 1)[0]
+        self.assertIn('disabled', control)
+        self.assertIn('No outstanding unit is available to remove.', control)
+
     def test_minus_counts_unbasketed_units_hidden_by_filters(self):
         from .models import Shop
         shop = Shop.objects.create(family=self.family_a, creator=self.admin_a,
@@ -318,7 +386,7 @@ class UnitControlTests(TwoFamilyTestCase):
         })
         self.assertEqual(page.context['shopping_list'][0].unit_count, 1)
         self.assertEqual(self.action(self.list_item_a, 'remove_unit').status_code, 200)
-        remaining = ListItem.objects.get(family=self.family_a)
+        remaining = ListItem.objects.get(family=self.family_a, cancelled=False)
         self.assertEqual(self.action(remaining, 'remove_unit').status_code, 409)
 
     def test_stale_confirmation_cannot_cancel_when_quantity_has_increased(self):
@@ -1047,7 +1115,7 @@ class UnitWebSocketTests(TwoFamilyFixtureMixin, TransactionTestCase):
                 ('add_unit', ['list_item_added', 'product_list_status'], 1, False),
                 ('add_to_basket', ['list_item_update', 'product_list_status'], 1, True),
                 ('remove_from_basket', ['list_item_update', 'product_list_status'], 1, False),
-                ('remove_unit', ['product_list_status'], 1, False),
+                ('remove_unit', ['list_item_update', 'product_list_status'], 1, False),
             ]
             for action, types, groups, has_basket in expected:
                 await sync_to_async(self.client.post)(self.url_a('shopping_list'), {
@@ -1058,7 +1126,7 @@ class UnitWebSocketTests(TwoFamilyFixtureMixin, TransactionTestCase):
                 response = await sync_to_async(self.client.get)(self.url_a('shopping_list'), {'rows_only': '1'})
                 self.assertEqual(response.json()['rows_html'].count('<li '), groups) # noqa
                 self.assertEqual(response.json()['has_basket_items'], has_basket)
-            remaining = await sync_to_async(ListItem.objects.get)(family=self.family_a)
+            remaining = await sync_to_async(ListItem.objects.get)(family=self.family_a, cancelled=False)
             await sync_to_async(self.client.post)(self.url_a('shopping_list'), {
                 'item_id': remaining.pk, 'action': 'cancel_final_unit',
             })
@@ -1550,11 +1618,11 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
 
 class UnitConcurrencyTests(TwoFamilyFixtureMixin, TransactionTestCase):
     @skipUnlessDBFeature('has_select_for_update')
-    def test_remove_racing_basket_assignment_never_deletes_a_basketed_unit(self):
+    def test_confirmed_removal_racing_basket_assignment_preserves_winner(self):
         barrier = Barrier(2)
         clients = [Client(), Client()]
-        for client in clients:
-            client.force_login(self.member_a)
+        clients[0].force_login(self.admin_a)
+        clients[1].force_login(self.member_a)
 
         def operate(index):
             close_old_connections()
@@ -1562,21 +1630,22 @@ class UnitConcurrencyTests(TwoFamilyFixtureMixin, TransactionTestCase):
                 barrier.wait(timeout=10)
                 return clients[index].post(self.url_a('shopping_list'), {
                     'item_id': self.list_item_a.pk,
-                    'action': ('remove_unit', 'add_to_basket')[index],
+                    'action': ('cancel_final_unit', 'add_to_basket')[index],
                 }).status_code
             finally:
                 close_old_connections()
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             removed, assigned = list(pool.map(operate, [0, 1]))
-        self.assertIn((removed, assigned), [(409, 302), (403, 302)])
-        unit = ListItem.objects.filter(pk=self.list_item_a.pk).first()
+        self.assertIn((removed, assigned), [(200, 400), (403, 302)])
+        unit = ListItem.objects.get(pk=self.list_item_a.pk)
         if assigned == 302:
-            self.assertIsNotNone(unit)
             self.assertTrue(unit.in_basket)
             self.assertEqual(unit.put_in_basket_by, self.member_a)
+            self.assertFalse(unit.cancelled)
         else:
-            self.assertIsNone(unit)
+            self.assertTrue(unit.cancelled)
+            self.assertFalse(unit.in_basket)
 
     @skipUnlessDBFeature('has_select_for_update')
     def test_two_users_cannot_claim_the_same_unit(self):

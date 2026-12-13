@@ -21,7 +21,7 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.contrib.auth.decorators import login_required
 from django.db import transaction, IntegrityError
-from django.db.models import Count, Q
+from django.db.models import Count, Min, Q
 from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
@@ -347,6 +347,7 @@ def broadcast_product_list_status(family, product, user):
                 ),
                 'list_basket_quantity': status.get('list_basket_quantity', 0),
                 'list_bought_quantity': status.get('list_bought_quantity', 0),
+                'list_removable_item_id': status.get('list_removable_item_id'),
                 'user': user.get_username(),
             }
         )
@@ -508,6 +509,10 @@ def _get_product_list_status(family, product_ids):
         list_bought_quantity=Count(
             'pk', filter=Q(cancelled=False, date_bought__isnull=False),
         ),
+        list_removable_item_id=Min(
+            'pk', filter=Q(cancelled=False, date_bought__isnull=True,
+                           in_basket=False, put_in_basket_by__isnull=True),
+        ),
     )
     statuses = {}
     for row in rows:
@@ -537,6 +542,7 @@ def _annotate_products_with_list_status(products, family):
         )
         product.list_basket_quantity = status.get('list_basket_quantity', 0)
         product.list_bought_quantity = status.get('list_bought_quantity', 0)
+        product.list_removable_item_id = status.get('list_removable_item_id')
     return products
 
 
@@ -1077,23 +1083,12 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
                         'ok': False, 'confirmation_required': True,
                         'item_id': item.pk,
                     }, status=409)
-                # Preserve the final unit using the normal cancellation
-                # lifecycle and attribution below, rather than deleting it.
+                # Preserve the final unit through the cancellation lifecycle.
                 action = 'cancel'
             elif action == 'cancel_final_unit':
                 return self._conflict(item, request, "The unbasketed quantity has changed.")
             else:
-                product = item.product
-                item.delete()
-                transaction.on_commit(
-                    lambda: broadcast_product_list_status(
-                        request.family, product, request.user,
-                    ),
-                )
-                transaction.on_commit(
-                    lambda: _check_and_broadcast_list_completion(request.family),
-                )
-                return JsonResponse({'ok': True})
+                action = 'cancel'
 
         if action in ('add_to_basket', 'confirm_extra_to_basket'):
             # The displayed row is an anchor, not a quantity counter.

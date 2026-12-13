@@ -57,7 +57,6 @@
       {% if item.restored_by_name %}
       <span class="item-attribution">{% t "shopping_list.attr.restored" name=item.restored_by_name %}</span>
       {% endif %}
-      {% if not item.bought_only or item.progress_basket_count %}
       <div class="basket-controls d-flex gap-1">
         {% if not item.bought_only %}
         <span class="unit-control{% if not item.add_unit_id %} icon-tooltip tooltip-start{% endif %}" title="{% t 'shopping_list.add_unit' %}" {% if not item.add_unit_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.add_unit' %}"{% endif %}>
@@ -66,12 +65,14 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
           </button>
         </span>
-        <span class="unit-control{% if not item.remove_unit_id %} icon-tooltip tooltip-start{% endif %}" title="{% t 'shopping_list.remove_unit' %}" {% if not item.remove_unit_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.remove_unit' %}"{% endif %}>
+        {% endif %}
+        <span class="unit-control{% if not item.remove_unit_id %} icon-tooltip tooltip-start{% endif %}" title="{% if item.remove_unit_id %}{% t 'shopping_list.remove_unit' %}{% else %}{% t 'shopping_list.remove_unavailable' %}{% endif %}" {% if not item.remove_unit_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'shopping_list.remove_unavailable' %}"{% endif %}>
           <button type="button" class="btn btn-outline-secondary basket-minus icon-tooltip tooltip-start" data-basket-action="remove_unit" data-item-id="{{ item.remove_unit_id|default_if_none:item.id }}"
             {% if not item.remove_unit_id %}disabled aria-disabled="true"{% endif %} title="{% t 'shopping_list.remove_unit' %}" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.remove_unit' %}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg>
           </button>
         </span>
+        {% if not item.bought_only %}
         <span class="unit-control{% if not item.return_unit_id %} icon-tooltip tooltip-start{% endif %}" title="{% t 'shopping_list.return_unit' %}" {% if not item.return_unit_id %}tabindex="0" role="button" aria-disabled="true" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.return_unit' %}"{% endif %}>
           <button type="button" class="btn btn-outline-secondary basket-return icon-tooltip tooltip-start" data-basket-action="remove_from_basket" data-item-id="{{ item.return_unit_id|default_if_none:item.id }}"
             {% if not item.return_unit_id %}disabled aria-disabled="true"{% endif %} title="{% t 'shopping_list.return_unit' %}" aria-label="{{ item.product.product_name }}: {% t 'shopping_list.return_unit' %}">
@@ -91,6 +92,5 @@
         </span>
         {% endif %}
       </div>
-      {% endif %}
   </template>
 </li>

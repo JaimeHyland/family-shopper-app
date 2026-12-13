@@ -2827,6 +2827,7 @@ class ProductCatalogueQuantityTests(TwoFamilyTestCase):
                 'list_unbasketed_quantity': 1,
                 'list_basket_quantity': 2,
                 'list_bought_quantity': 1,
+                'list_removable_item_id': self.list_item_a.pk,
             }},
         )
 

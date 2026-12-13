@@ -28,8 +28,8 @@
   "tooltip.buy_basket": "Marcar como comprado todo lo que hay en tu cesta.",
   "tooltip.cancel_buy": "Mantener los artículos en tu cesta.",
   "tooltip.confirm_buy": "Marcar como comprado todo lo que hay en tu cesta.",
-  "tooltip.keep_final_unit": "Mantener el último artículo en la lista.",
-  "tooltip.remove_final_unit": "Cancelar el último artículo de la lista.",
+  "tooltip.keep_final_unit": "Mantener la cantidad necesaria sin cambios.",
+  "tooltip.remove_final_unit": "Reducir la cantidad necesaria en uno.",
   "tooltip.cancel_extra": "Dejar la lista y tu cesta sin cambios.",
   "tooltip.confirm_extra": "Añadir una a tu cesta y aumentar la cantidad necesaria en uno.",
   "tooltip.confirm_close_list": "Cerrar esta lista y empezar otra con las opciones de traslado elegidas.",
@@ -112,10 +112,11 @@
   "shopping_list.extra_unit.confirm": "Aumentar a {next} y añadir",
   "shopping_list.add_unit": "Añadir un artículo a la lista de la compra",
   "shopping_list.return_unit": "Devolver un artículo de mi cesta a la lista",
-  "shopping_list.remove_unit": "Quitar un artículo de la lista de la compra",
+  "shopping_list.remove_unit": "Quitar uno de la lista y reducir la cantidad necesaria en uno",
+  "shopping_list.remove_unavailable": "No hay ninguna unidad pendiente que se pueda quitar.",
   "shopping_list.put_unit_in_basket": "Poner un artículo en mi cesta",
-  "shopping_list.final_unit.title": "¿Cancelar el último artículo?",
-  "shopping_list.final_unit.description": "Esta es la última unidad de este producto que no está en ninguna cesta. ¿Quieres cancelarla?",
+  "shopping_list.final_unit.title": "¿Quitar uno de la lista?",
+  "shopping_list.final_unit.description": "Esta es la última unidad pendiente de este producto. ¿Quieres quitarla y reducir la cantidad necesaria en uno?",
   "shopping_list.final_unit.dismiss": "Conservar artículo",
-  "shopping_list.final_unit.confirm": "Cancelar artículo"
+  "shopping_list.final_unit.confirm": "Quitar uno"
 }
