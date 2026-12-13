@@ -20,18 +20,23 @@
    becomes full green with a labelled basket icon. It remains enabled. In
    the modal, the basket indicator looks full; it also looks full if bought
    and basketed units together cover the required quantity.
-4. The second member presses the button, cancels the confirmation and
-   verifies nothing changes. Repeat and confirm; exactly one extra appears
-   in their basket and the row still reads `Milk x 3`. Return the extra
-   using Details: it remains unassigned, and the button stays full green
-   with the basket icon. The modal still shows Total on list 3 and
-   Outstanding 0; In a basket changes from 4 to 3.
-5. Buy both baskets. The row stays visible with a full-green button and a
-   labelled tick. Add an extra via confirmation: the basket icon returns.
-   Buy or return it; the tick returns when no baskets contain Milk.
+4. The second member presses the button. The confirmation explains that
+   all 3 required units are covered and that adding one will increase the
+   requirement from 3 to 4, with "Increase to 4 and add" and "Cancel".
+   Cancel and verify nothing changes. Repeat and confirm: exactly one unit
+   appears in their basket and the row reads `Milk x 4`. Return that unit
+   using Details: the row still reads `Milk x 4`, the button returns to the
+   darker pastel green without an icon, and Details shows Outstanding 1.
+5. Choose Buy all items in my basket. Check the tooltip, then cancel the
+   confirmation: all basket contents remain unchanged. Open it again and
+   confirm; only the current member's basket is bought. Repeat for the
+   other member. The row stays visible with a full-green button and a
+   labelled tick. Increase the quantity via confirmation: the row count
+   rises by one and the basket icon returns. Buy that unit; the tick
+   returns when no baskets contain Milk.
 6. With one required unit outstanding, press the button concurrently as
-   both members. One succeeds and the other must confirm before adding an
-   extra. Confirm and cancel on separate attempts.
+   both members. One succeeds and the other must confirm before the
+   requirement increases. Confirm and cancel on separate attempts.
 7. Leave the modal open for more than six seconds. Use a secondary control,
    then change Milk from the other member's page: the modal stays open and
    shows each updated breakdown and shopper. Test the final-unit confirmation
@@ -47,7 +52,29 @@
    keeps controls aligned. Confirm that cancelled products have no basket
    action and that the bought visibility toggle works.
 10. At phone and desktop widths in each language, check Group by and Filter
-    are subdued, Add items is green and Close list stands out in amber, with
+    are subdued, Add items is green and Close & clear list stands out in amber, with
     aligned control heights.
     With a filter active, its state remains obvious. Hover and keyboard-focus the controls; check
     labels fit, the two buttons wrap together, and basket greens stay distinct.
+    Open Close & clear list and check that it explains the list will close
+    and unpurchased items can optionally be carried over; cancel without closing.
+
+## Product and main-page controls
+
+1. With two required units of a product, select it on Products to open
+   the duplicate dialog. Leave that page open in one tab. In another tab,
+   add one required unit using Shopping List details. The open Products
+   row and duplicate dialog update to three; returning to Products from
+   Shopping List also shows three.
+2. Select a product already on the list from Products, then dismiss the
+   duplicate dialog with Close. Open Shopping List and return to Products:
+   the dialog does not reopen and the product's quantity is unchanged.
+   Repeat using the X button and the Escape key.
+3. As an administrator, open a product at phone and desktop widths. Check
+   its name is the heading, all existing fields and notes are readable, and
+   Save, Cancel and Delete work as before. As a non-administrator, check the
+   product details remain readable and editing controls are absent.
+4. On Shopping List, Products, Categories, Shops and Family members,
+   including their dialogs and navigation, hover and keyboard-focus the
+   buttons. Check each description is readable, icon-only controls have
+   accessible names, and a single tap still activates enabled controls.

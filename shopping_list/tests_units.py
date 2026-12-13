@@ -1166,7 +1166,7 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
     def action(self, item, action):
         return self.client.post(self.url, {'item_id': item.pk, 'action': action})
 
-    def test_details_progress_counts_ignore_unassigned_extras_and_include_purchases(self):
+    def test_details_progress_counts_follow_confirmed_units_and_purchases(self):
         add_test_units(self.list_item_a, 2)
 
         def counts():
@@ -1179,15 +1179,16 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
             self.action(self.list_item_a, 'add_to_basket')
             self.assertEqual(counts(), expected)
         self.action(self.list_item_a, 'confirm_extra_to_basket')
-        self.assertEqual(counts(), (3, 0, 4, 0))
-        extra = ListItem.objects.get(product=self.product_a, is_extra=True)
-        self.action(extra, 'remove_from_basket')
-        self.assertEqual(counts(), (3, 0, 3, 0))
+        self.assertEqual(counts(), (4, 0, 4, 0))
+        added = ListItem.objects.filter(product=self.product_a).latest('pk')
+        self.assertFalse(added.is_extra)
+        self.action(added, 'remove_from_basket')
+        self.assertEqual(counts(), (4, 1, 3, 0))
         self.client.post(self.url, {'action': 'buy_basket'})
-        self.assertEqual(counts(), (3, 0, 0, 3))
-        self.action(self.list_item_a, 'confirm_extra_to_basket')
+        self.assertEqual(counts(), (4, 1, 0, 3))
+        self.action(self.list_item_a, 'add_to_basket')
         self.client.post(self.url, {'action': 'buy_basket'})
-        self.assertEqual(counts(), (3, 0, 0, 4))
+        self.assertEqual(counts(), (4, 0, 0, 4))
 
     def test_details_progress_counts_include_units_hidden_by_shop_filter(self):
         from .models import Shop
@@ -1244,8 +1245,8 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         self.assertNotIn('modal-basket-status', details())
         self.action(self.list_item_a, 'confirm_extra_to_basket')
         self.assertIn('modal-basket-status--full', details())
-        extra = ListItem.objects.get(product=self.product_a, is_extra=True)
-        self.action(extra, 'remove_from_basket')
+        added = ListItem.objects.filter(product=self.product_a).latest('pk')
+        self.action(added, 'remove_from_basket')
         self.assertNotIn('modal-basket-status', details())
 
     def test_modal_basket_indicator_includes_filtered_out_basket_units(self):
@@ -1307,13 +1308,13 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         self.action(self.list_item_a, 'add_to_basket')
         self.assertEqual(self.action(self.list_item_a, 'add_to_basket').status_code, 409)
         self.action(self.list_item_a, 'confirm_extra_to_basket')
-        rows = check_table('en', (2, 0, 3, 0))
+        rows = check_table('en', (3, 0, 3, 0))
         self.assertIn('In basket: member_a: 3', rows)
         self.client.post(self.url, {'action': 'buy_basket'})
-        rows = check_table('en', (2, 0, 0, 3))
+        rows = check_table('en', (3, 0, 0, 3))
         self.assertIn('Bought by member_a: 3', rows)
 
-    def test_confirmed_extra_does_not_change_required_quantity(self):
+    def test_confirmed_extra_increases_required_quantity(self):
         add_test_units(self.list_item_a, 2)
         for _ in range(3):
             self.assertEqual(self.action(self.list_item_a, 'add_to_basket').status_code, 302)
@@ -1321,30 +1322,54 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         self.assertEqual(response.status_code, 409)
         self.assertTrue(response.json()['extra_confirmation_required'])
         self.assertEqual(response.json()['required'], 3)
-        self.assertEqual(ListItem.objects.filter(product=self.product_a).count(), 3)
+        units = ListItem.objects.filter(product=self.product_a)
+        self.assertEqual(units.count(), 3)
+        self.assertEqual(units.filter(in_basket=True).count(), 3)
 
         self.assertEqual(
             self.action(self.list_item_a, 'confirm_extra_to_basket').status_code, 302,
         )
-        units = ListItem.objects.filter(product=self.product_a)
-        extra = units.get(is_extra=True)
-        self.assertEqual(units.filter(is_extra=False).count(), 3)
-        self.assertTrue(extra.in_basket)
-        self.assertEqual(extra.put_in_basket_by, self.member_a)
+        added = units.latest('pk')
+        self.assertFalse(units.filter(is_extra=True).exists())
+        self.assertTrue(added.in_basket)
+        self.assertEqual(added.put_in_basket_by, self.member_a)
         row = self.client.get(self.url).context['shopping_list'][0]
-        self.assertEqual((row.on_list_count, row.required_quantity), (4, 3))
-
-        self.assertEqual(self.action(extra, 'remove_from_basket').status_code, 302)
-        extra.refresh_from_db()
-        self.assertFalse(extra.in_basket)
-        row = self.client.get(self.url).context['shopping_list'][0]
-        self.assertEqual((row.required_quantity, row.covered_quantity), (3, 3))
+        self.assertEqual((row.on_list_count, row.required_quantity), (4, 4))
         self.assertEqual(row.progress_state, 'complete')
+
+        self.assertEqual(self.action(added, 'remove_from_basket').status_code, 302)
+        row = self.client.get(self.url).context['shopping_list'][0]
+        self.assertEqual(
+            (row.required_quantity, row.covered_quantity, row.outstanding_quantity),
+            (4, 3, 1),
+        )
+        self.assertNotEqual(row.progress_state, 'complete')
+        self.assertEqual(self.action(self.list_item_a, 'add_to_basket').status_code, 302)
+        self.assertEqual(units.count(), 4)
+        added.refresh_from_db()
+        self.assertTrue(added.in_basket)
+
+    def test_historical_extra_keeps_required_quantity_until_confirmed(self):
+        self.action(self.list_item_a, 'add_to_basket')
+        extra = add_test_units(self.list_item_a, 1)[0]
+        extra.is_extra = True
+        extra.in_basket = True
+        extra.put_in_basket_by = self.member_a
+        extra.save()
+        row = self.client.get(self.url).context['shopping_list'][0]
+        self.assertEqual((row.on_list_count, row.required_quantity), (2, 1))
+
+        self.action(extra, 'remove_from_basket')
+        row = self.client.get(self.url).context['shopping_list'][0]
+        self.assertEqual((row.required_quantity, row.outstanding_quantity), (1, 0))
+        self.assertEqual(row.progress_state, 'complete')
+
         self.assertEqual(self.action(self.list_item_a, 'add_to_basket').status_code, 409)
         self.action(self.list_item_a, 'confirm_extra_to_basket')
-        self.assertEqual(units.count(), 4)
         extra.refresh_from_db()
+        self.assertFalse(extra.is_extra)
         self.assertTrue(extra.in_basket)
+        self.assertEqual(ListItem.objects.filter(product=self.product_a).count(), 2)
 
     def test_bought_anchor_can_add_an_extra_and_recalculate_progress(self):
         self.action(self.list_item_a, 'add_to_basket')
@@ -1355,11 +1380,11 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
             self.action(self.list_item_a, 'confirm_extra_to_basket').status_code, 302,
         )
         row = self.client.get(self.url).context['shopping_list'][0]
-        self.assertEqual((row.required_quantity, row.covered_quantity), (1, 2))
+        self.assertEqual((row.required_quantity, row.covered_quantity), (2, 2))
         self.assertEqual(row.progress_basket_count, 1)
         self.client.post(self.url, {'action': 'buy_basket'})
         row = self.client.get(self.url).context['shopping_list'][0]
-        self.assertEqual(row.required_quantity, 1)
+        self.assertEqual(row.required_quantity, 2)
         self.assertTrue(row.bought_only)
         self.assertEqual(row.progress_basket_count, 0)
 
@@ -1403,13 +1428,13 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
 
         add_test_units(self.list_item_a, 2)
 
-        def row_html(language='en'):
+        def row_html(language='en', quantity=3):
             page = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE=language)
             refresh = self.client.get(
                 self.url, {'rows_only': '1'}, HTTP_ACCEPT_LANGUAGE=language,
             ).json()['rows_html']
             self.assertIn(refresh, page.content.decode())
-            self.assertIn('Product A</a> x 3', refresh)
+            self.assertIn(f'Product A</a> x {quantity}', refresh)
             self.assertNotIn('quantity-ring', refresh)
             self.assertIn('data-basket-action="add_to_basket"', refresh)
             return refresh.split('<template class="item-details-template">', 1)[0]
@@ -1432,21 +1457,25 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
             'extra_confirmation_required'
         ])
         self.action(self.list_item_a, 'confirm_extra_to_basket')
-        extra = ListItem.objects.get(product=self.product_a, is_extra=True)
-        self.action(extra, 'remove_from_basket')
-        self.assertIn('basket-primary--complete', row_html())
-        self.assertIn('basket-status-icon--basket', row_html())
+        summary = row_html(quantity=4)
+        self.assertIn('basket-primary--complete', summary)
+        self.assertIn('basket-status-icon--basket', summary)
+        added = ListItem.objects.filter(product=self.product_a).latest('pk')
+        self.action(added, 'remove_from_basket')
+        self.assertIn('basket-primary--partial', row_html(quantity=4))
+        self.action(self.list_item_a, 'add_to_basket')
+        self.assertIn('basket-primary--complete', row_html(quantity=4))
 
         self.client.post(self.url, {'action': 'buy_basket'})
         self.client.force_login(self.member_a)
         self.client.post(self.url, {'action': 'buy_basket'})
-        summary = row_html()
+        summary = row_html(quantity=4)
         self.assertIn('fa-check', summary)
         self.assertNotIn('basket-status-icon--basket', summary)
         self.action(self.list_item_a, 'confirm_extra_to_basket')
-        self.assertIn('basket-status-icon--basket', row_html())
+        self.assertIn('basket-status-icon--basket', row_html(quantity=5))
         self.client.post(self.url, {'action': 'buy_basket'})
-        self.assertIn('fa-check', row_html())
+        self.assertIn('fa-check', row_html(quantity=5))
 
 
 class UnitConcurrencyTests(TwoFamilyFixtureMixin, TransactionTestCase):

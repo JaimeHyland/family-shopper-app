@@ -1127,16 +1127,25 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
                 date_bought__isnull=True, cancelled=False, in_basket=False,
                 put_in_basket_by__isnull=True,
             ).order_by('pk').first()
-            if eligible is None:
-                if covered < required:
-                    return self._conflict(
-                        item, request, "No eligible units remain outside baskets.",
+            if covered >= required:
+                # Confirmed: the shopper's extra unit raises the
+                # requirement by exactly one.
+                if eligible is None:
+                    eligible = _add_requested_unit(request, item)
+                    transaction.on_commit(
+                        lambda: broadcast_list_item_added(eligible, request.user),
                     )
-                eligible = _add_requested_unit(request, item)
-                eligible.is_extra = True
-                eligible.save(update_fields=['is_extra'])
-                transaction.on_commit(
-                    lambda: broadcast_list_item_added(eligible, request.user),
+                elif eligible.is_extra:
+                    eligible.is_extra = False
+                else:
+                    # Legacy state where extras cover an outstanding required unit.
+                    promoted = units.filter(is_extra=True).select_for_update().order_by('pk').first()
+                    if promoted is not None:
+                        promoted.is_extra = False
+                        promoted.save(update_fields=['is_extra'])
+            elif eligible is None:
+                return self._conflict(
+                    item, request, "No eligible units remain outside baskets.",
                 )
             item = eligible
 

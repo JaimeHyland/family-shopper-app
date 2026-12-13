@@ -438,9 +438,10 @@ test('extra-unit confirmation cancels without mutation and confirms exactly once
     const modal = {addEventListener: (name, fn) => { handlers.hidden = fn; }};
     const description = {dataset: {
         singular: 'The required unit of {name} is covered.',
-        plural: 'All {count} required units of {name} are covered.',
+        plural: 'All {count} required units of {name} are covered; increase from {count} to {next}?',
     }};
-    const confirm = {addEventListener: (name, fn) => { handlers.confirm = fn; }};
+    const confirm = {dataset: {label: 'Increase to {next} and add'},
+        addEventListener: (name, fn) => { handlers.confirm = fn; }};
     let response = {ok: false, status: 409, json: async () => ({
         extra_confirmation_required: true, item_id: 42, required: 3,
         product_name: '<Milk>',
@@ -480,7 +481,8 @@ test('extra-unit confirmation cancels without mutation and confirms exactly once
     const settle = () => new Promise(resolve => setImmediate(resolve));
     click();
     await settle();
-    assert.equal(description.textContent, 'All 3 required units of <Milk> are covered.');
+    assert.equal(description.textContent, 'All 3 required units of <Milk> are covered; increase from 3 to 4?');
+    assert.equal(confirm.textContent, 'Increase to 4 and add');
     handlers.hidden();
     handlers.confirm.call(confirm);
     assert.equal(calls.length, 1);

@@ -679,8 +679,11 @@ function showExtraUnitModal(data) {
     extraUnitId = data.item_id;
     const description = document.getElementById('extraUnitModalDescription');
     const template = data.required === 1 ? description.dataset.singular : description.dataset.plural;
-    description.textContent = template.replace('{count}', data.required).replace('{name}', data.product_name);
-    document.getElementById('confirm-extra-unit').disabled = false;
+    const fill = text => text.replace(/\{count\}/g, data.required).replace(/\{next\}/g, data.required + 1).replace(/\{name\}/g, () => data.product_name);
+    description.textContent = fill(template);
+    const confirmButton = document.getElementById('confirm-extra-unit');
+    confirmButton.textContent = fill(confirmButton.dataset.label);
+    confirmButton.disabled = false;
     getBootstrapInstance(bootstrap.Modal, document.getElementById('extraUnitModal')).show();
 }
 const extraUnitModal = document.getElementById('extraUnitModal');
