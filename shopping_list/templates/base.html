@@ -1,12 +1,15 @@
 {% load static %}
+{% load i18n %}
 {% load i18n_json %}
 {% load custom_filters %}
+{% get_current_language as LANGUAGE_CODE %}
 {% url 'home' as home_url %}
 {% url 'account_login' as login_url %}
 {% url 'account_logout' as logout_url %}
+{% navigation_section request as nav_current %}
 
 <!DOCTYPE html>
-<html class="h-100" lang="en">
+<html class="h-100" lang="{{ LANGUAGE_CODE|default:'en' }}">
 
 <head>
     {% block extra_css %}{% endblock %}
@@ -49,84 +52,82 @@
         <div class="container-fluid">
             <a class="navbar-brand" href="{% url 'logged_out_homepage' %}"><span class="brand"><i
                         class="fa fa-shopping-basket" aria-hidden="true"></i> The Shopping List App</span></a>
-            <button class="navbar-toggler icon-tooltip" type="button" data-bs-toggle="collapse" data-bs-target="#navbarText"
+            <button class="navbar-toggler icon-tooltip" type="button" id="navbarToggle"
                 aria-controls="navbarText" aria-expanded="false" aria-label="{% t 'tooltip.toggle_navigation' %}" title="{% t 'tooltip.toggle_navigation' %}">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarText">
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                    {% if user.is_authenticated and request.family %}
-                    <li class="nav-item">
-                        {% url 'shopping_list' family_slug=request.family.slug as shopping_list_url %}
-                        <a class="nav-link {% if request.path == shopping_list_url %}active{% endif %}" aria-current="page"
-                            href="{{ shopping_list_url }}">Shopping list</a>
-                    </li>
-                    <li class="nav-item">
-                        {% url 'product_list' family_slug=request.family.slug as product_list_url %}
-                        <a class="nav-link {% if request.path == product_list_url %}active{% endif %}"
-                            aria-current="page" href="{{ product_list_url }}">Products</a>
-                    </li>
-                    {% endif %}
-                    {% if request.family %}
-                    <li class="nav-item">
-                        {% url 'category_list' family_slug=request.family.slug as category_list_url %}
-                        <a class="nav-link {% if request.path == category_list_url %}active{% endif %}"
-                            aria-current="page" href="{{ category_list_url }}">Categories</a>
-                    </li>
-                    <li class="nav-item">
-                        {% url 'shop_list' family_slug=request.family.slug as shop_list_url %}
-                        <a class="nav-link {% if request.path == shop_list_url %}active{% endif %}"
-                            aria-current="page" href="{{ shop_list_url }}">Shops</a>
-                    </li>
-                    {% endif %}
                     {% if user.is_authenticated %}
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'family_chooser' %}">Switch family</a>
+                        <a class="nav-link {% if nav_current == 'shopping_list' %}active{% endif %}" {% if nav_current == 'shopping_list' %}aria-current="page"{% endif %}
+                            href="{% if navigation_family %}{% url 'shopping_list' family_slug=navigation_family.slug %}{% else %}{% url 'family_chooser' %}?next=shopping_list{% endif %}">{% t 'nav.shopping_list' %}</a>
                     </li>
-                    {% endif %}
-                    {% if request.family and request.family_membership.is_family_admin %}
                     <li class="nav-item">
-                        {% url 'family_members' family_slug=request.family.slug as family_members_url %}
-                        <a class="nav-link {% if request.path == family_members_url %}active{% endif %}"
-                            aria-current="page" href="{{ family_members_url }}">Family members</a>
+                        <a class="nav-link {% if nav_current == 'product_list' %}active{% endif %}" {% if nav_current == 'product_list' %}aria-current="page"{% endif %}
+                            href="{% if navigation_family %}{% url 'product_list' family_slug=navigation_family.slug %}{% else %}{% url 'family_chooser' %}?next=product_list{% endif %}">{% t 'nav.products' %}</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if nav_current == 'category_list' %}active{% endif %}" {% if nav_current == 'category_list' %}aria-current="page"{% endif %}
+                            href="{% if navigation_family %}{% url 'category_list' family_slug=navigation_family.slug %}{% else %}{% url 'family_chooser' %}?next=category_list{% endif %}">{% t 'nav.categories' %}</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if nav_current == 'shop_list' %}active{% endif %}" {% if nav_current == 'shop_list' %}aria-current="page"{% endif %}
+                            href="{% if navigation_family %}{% url 'shop_list' family_slug=navigation_family.slug %}{% else %}{% url 'family_chooser' %}?next=shop_list{% endif %}">{% t 'nav.shops' %}</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if nav_current == 'family_chooser' %}active{% endif %}" {% if nav_current == 'family_chooser' %}aria-current="page"{% endif %} href="{% url 'family_chooser' %}">{% t 'nav.switch_family' %}</a>
+                    </li>
+                    {% if navigation_can_manage_family %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if nav_current == 'family_members' %}active{% endif %}" {% if nav_current == 'family_members' %}aria-current="page"{% endif %}
+                            href="{% if navigation_family %}{% url 'family_members' family_slug=navigation_family.slug %}{% else %}{% url 'family_chooser' %}?next=family_members{% endif %}">{% t 'nav.family_members' %}</a>
                     </li>
                     {% endif %}
-                    {% if user.is_authenticated %}
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle icon-tooltip tooltip-start" href="#" id="userAccountDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="{% t 'tooltip.account_menu' %}">
-                            User account
+                        <a class="nav-link dropdown-toggle icon-tooltip tooltip-start {% if nav_current == 'account_change_password' or nav_current == 'account_logout' %}active{% endif %}" href="#" id="userAccountDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="{% t 'tooltip.account_menu' %}">
+                            {% t 'nav.user_account' %}
                         </a>
                         <ul class="dropdown-menu" aria-labelledby="userAccountDropdown">
                             <li>
-                                <a class="dropdown-item" href="{% url 'account_change_password' %}">
-                                    Change password
+                                <a class="dropdown-item" {% if nav_current == 'account_change_password' %}aria-current="page"{% endif %} href="{% url 'account_change_password' %}">
+                                    {% t 'nav.change_password' %}
                                 </a>
                             </li>
                             <li>
-                                <a class="dropdown-item" href="{% url 'account_logout' %}">
-                                    Logout
+                                <a class="dropdown-item" {% if nav_current == 'account_logout' %}aria-current="page"{% endif %} href="{% url 'account_logout' %}">
+                                    {% t 'nav.logout' %}
                                 </a>
                             </li>
                         </ul>
                     </li>
                     {% else %}
                     <li class="nav-item">
-                        <a class="nav-link {% if request.path == login_url %}active{% endif %}" aria-current="page"
-                            href="{% url 'account_login' %}">Log in</a>
+                        <a class="nav-link {% if nav_current == 'account_login' %}active{% endif %}" {% if nav_current == 'account_login' %}aria-current="page"{% endif %}
+                            href="{% url 'account_login' %}">{% t 'nav.login' %}</a>
                     </li>
                     {% endif %}
 
                 </ul>
                 <span class="navbar-text text-muted">
                     {% if user.is_authenticated %}
-                    <p class="text-end m-3">You are logged in as {{ user|logged_in_identity:request }}</p>
+                    {% with user|logged_in_identity:request as identity %}<p class="text-end m-3">{% t 'nav.logged_in_as' name=identity %}</p>{% endwith %}
                     {% else %}
-                    <p class="text-end m-3">You are not logged in</p>
+                    <p class="text-end m-3">{% t 'nav.not_logged_in' %}</p>
                     {% endif %}
                 </span>
             </div>
         </div>
     </nav>
+    <script>
+        const navbarToggle = document.getElementById('navbarToggle');
+        const navbarMenu = document.getElementById('navbarText');
+        navbarToggle.addEventListener('click', function() {
+            const expanded = navbarToggle.getAttribute('aria-expanded') === 'true';
+            navbarMenu.classList.toggle('show', !expanded);
+            navbarToggle.setAttribute('aria-expanded', String(!expanded));
+        });
+    </script>
 
     <main class="flex-shrink-0 main-bg {% block page_class %}app-page{% endblock %}">
 

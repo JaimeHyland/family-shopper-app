@@ -4,7 +4,7 @@
 {% block content %}
 <div class="container">
     {% if memberships %}
-    <h1>Choose a family</h1>
+    <h1>{% t 'family_chooser.title' %}</h1>
     {% if memberships|length == 1 %}
     <p>{% t "family_chooser.single" family_name=memberships.0.family.name %}</p>
     {% else %}
@@ -13,22 +13,18 @@
     <ul class="list-group">
         {% for membership in memberships %}
         <li class="list-group-item">
-            <a href="{% url 'shopping_list' family_slug=membership.family.slug %}">
+            <a href="{% url family_destination family_slug=membership.family.slug %}">
                 {{ membership.family.name }}
             </a>
             &mdash; {{ membership.display_name }} ({{ membership.get_role_display }})
         </li>
         {% endfor %}
     </ul>
-    <button type="button" class="btn btn-secondary mt-3" onclick="history.back()">Cancel</button>
+    <button type="button" class="btn btn-secondary mt-3" onclick="history.back()">{% t 'family_chooser.cancel' %}</button>
     {% else %}
-    <h1>No family membership</h1>
-    <p>
-        Your account does not currently belong to any family. If you
-        believe this is a mistake, please contact whoever manages your
-        family.
-    </p>
-    <a href="{% url 'account_logout' %}" class="btn btn-secondary mt-3">Log out</a>
+    <h1>{% t 'family_chooser.none_title' %}</h1>
+    <p>{% t 'family_chooser.none_message' %}</p>
+    <a href="{% url 'account_logout' %}" class="btn btn-secondary mt-3">{% t 'nav.logout' %}</a>
     {% endif %}
 </div>
 {% endblock %}

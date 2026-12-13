@@ -84,12 +84,16 @@ urlpatterns = [
     path("accounts/", include("allauth.urls")),
     path(
         'accounts/password_change/',
-        auth_views.PasswordChangeView.as_view(),
+        auth_views.PasswordChangeView.as_view(
+            template_name='account/app_password_change.html',
+        ),
         name='account_change_password'
     ),
     path(
         'accounts/password_change/done/',
-        auth_views.PasswordChangeDoneView.as_view(),
+        auth_views.PasswordChangeDoneView.as_view(
+            template_name='account/app_password_change_done.html',
+        ),
         name='password_change_done'
     ),
     path('admin/', admin.site.urls),

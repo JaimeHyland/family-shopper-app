@@ -6,17 +6,17 @@
     <link rel="stylesheet" href="{% static 'account.css' %}">
 {% endblock %}
 
-{% load i18n %}
+{% load i18n_json %}
 
-{% block head_title %}{% trans "Log out" %}{% endblock %}
+{% block head_title %}{% t 'nav.logout' %}{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="row">
         <div class="col-md-8 mt-3 offset-md-2">
-            <h3>{% trans "Log out" %}</h3>
+            <h3>{% t 'nav.logout' %}</h3>
 
-            <p>{% trans 'Are you sure you want to log out?' %}</p>
+            <p>{% t 'account.logout_confirm' %}</p>
         </div>
     </div>
     <div class="row">
@@ -27,7 +27,7 @@
                 {% if redirect_field_value %}
                 <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}" />
                 {% endif %}
-                <button class="btn btn-loginout right" type="submit">{% trans 'Log out' %}</button>
+                <button class="btn btn-loginout right" type="submit">{% t 'nav.logout' %}</button>
             </form>
         </div>
     </div>

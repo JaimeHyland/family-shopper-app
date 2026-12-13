@@ -10,12 +10,15 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
+from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
 
 from .emails import send_registration_verification_email
+from .models import FamilyMembership
+from .navigation import FAMILY_NAVIGATION_DESTINATIONS
 from .registration import (
     AmbiguousEmailOwnershipError,
     InvalidRegistrationTokenError,
@@ -223,9 +226,15 @@ class FamilyChooserView(View):
     """Lists only the current user's own memberships."""
 
     def get(self, request, *args, **kwargs):
-        memberships = list(get_user_memberships(request.user))
+        destination = request.GET.get("next", "shopping_list")
+        if destination not in FAMILY_NAVIGATION_DESTINATIONS:
+            return HttpResponseBadRequest("Invalid family destination.")
+        memberships = get_user_memberships(request.user)
+        if destination == "family_members":
+            memberships = memberships.filter(role=FamilyMembership.Role.ADMIN)
         return render(request, "family_chooser.html", {
-            "memberships": memberships,
+            "memberships": list(memberships),
+            "family_destination": destination,
         })
 
 
