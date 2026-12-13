@@ -84,6 +84,7 @@ class ShoppingConsumer(AsyncWebsocketConsumer):
             'list_total_quantity': event['list_total_quantity'],
             'list_unbasketed_quantity': event['list_unbasketed_quantity'],
             'list_basket_quantity': event['list_basket_quantity'],
+            'list_basket_owner_count': event['list_basket_owner_count'],
             'list_bought_quantity': event['list_bought_quantity'],
             'list_anchor_item_id': event['list_anchor_item_id'],
             'list_removable_item_id': event['list_removable_item_id'],

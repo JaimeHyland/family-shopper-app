@@ -185,7 +185,7 @@
         {% for conflict in duplicate_conflicts %}
         <div class="border rounded p-3 mb-3 duplicate-product-conflict" data-product-id="{{ conflict.product.id }}">
           <p class="duplicate-message" data-name="{{ conflict.product.product_name }}" data-message="{% t 'shopping_list.duplicate_message' %}">{% t 'shopping_list.duplicate_message' quantity=conflict.on_list_quantity name=conflict.product.product_name %}</p>
-          {% include "shopping_list/_quantity_controls.html" with product_id=conflict.product.id product_name=conflict.product.product_name total=conflict.status.list_total_quantity outstanding=conflict.status.list_unbasketed_quantity basket=conflict.status.list_basket_quantity bought=conflict.status.list_bought_quantity add_id=conflict.status.list_anchor_item_id remove_id=conflict.status.list_removable_item_id %}
+          {% include "shopping_list/_quantity_controls.html" with product_id=conflict.product.id product_name=conflict.product.product_name total=conflict.status.list_total_quantity outstanding=conflict.status.list_unbasketed_quantity basket=conflict.status.list_basket_quantity basket_owners=conflict.status.list_basket_owner_count bought=conflict.status.list_bought_quantity add_id=conflict.status.list_anchor_item_id remove_id=conflict.status.list_removable_item_id %}
 
           {% if request.family_membership.is_family_admin %}
           <form method="post" action="{% url 'resolve_shopping_list_duplicate' family_slug=request.family.slug %}" class="d-flex align-items-center gap-1 mt-2">

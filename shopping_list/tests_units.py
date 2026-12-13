@@ -67,6 +67,7 @@ class ConsolidatedProductRowTests(TwoFamilyTestCase):
         self.assertFalse(row.bought_only)
         self.assertFalse(row.all_cancelled)
         self.assertEqual(row.progress_state, 'partial')
+        self.assertEqual(row.progress_basket_owner_count, 2)
         self.assertEqual(list(ListItem.objects.order_by('pk').values()), before)
 
     def test_controls_target_eligible_units_even_when_first_unit_is_bought(self):
@@ -304,7 +305,7 @@ class UnitControlTests(TwoFamilyTestCase):
                 self.url_a('product_list'), HTTP_ACCEPT_LANGUAGE=language,
             ).content.decode()
             self.assertIn(escape(catalog['shopping_list.adjust_quantity']), shopping)
-            self.assertIn('fa-sliders-h', shopping)
+            self.assertIn('shopping_list/icons/quantity-adjust.svg', shopping)
             for html in (shopping, products):
                 self.assertIn('class="quantity-controls"', html)
                 self.assertIn('data-basket-action="add_unit"', html)
@@ -924,7 +925,7 @@ class ProductRowPresentationTests(TwoFamilyTestCase):
         self.assertIn('aria-label="Add one to basket"', summary)
         self.assertIn('basket-action-arrow', summary)
         self.assertIn('basket-action-basket', summary)
-        self.assertIn('fa-sliders-h', summary)
+        self.assertIn('shopping_list/icons/quantity-adjust.svg', summary)
         self.assertNotIn('Put 1 in my basket', summary)
         self.assertIn('data-item-details aria-haspopup="dialog"', row)
         self.assertGreater(row.index('data-item-details'), row.index('product-name-style'))
@@ -1452,7 +1453,7 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
             html = details(language)
             self.assertIn('modal-basket-status icon-tooltip', html)
             self.assertNotIn('modal-basket-status--full', html)
-            self.assertIn(_load_catalog(language)['shopping_list.item_details.basket_in_use'], html)
+            self.assertIn(_load_catalog(language)['shopping_list.item_details.basket_one'].format(count=1), html)
             self.assertIn('role="img" tabindex="0"', html)
         self.client.post(self.url, {'action': 'buy_basket'})
         self.assertNotIn('modal-basket-status', details())
@@ -1460,7 +1461,7 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         for language in ('en', 'de', 'es'):
             html = details(language)
             self.assertIn('modal-basket-status--full', html)
-            self.assertIn(_load_catalog(language)['shopping_list.status.covered_in_basket'], html)
+            self.assertIn(_load_catalog(language)['shopping_list.item_details.basket_one'].format(count=1), html)
         self.client.post(self.url, {'action': 'buy_basket'})
         self.assertNotIn('modal-basket-status', details())
         self.action(self.list_item_a, 'confirm_extra_to_basket')
@@ -1468,6 +1469,36 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         added = ListItem.objects.filter(product=self.product_a).latest('pk')
         self.action(added, 'remove_from_basket')
         self.assertNotIn('modal-basket-status', details())
+
+    def test_modal_basket_tooltip_counts_units_and_distinct_shoppers(self):
+        from .templatetags.i18n_json import _load_catalog
+
+        add_test_units(self.list_item_a, 2)
+
+        def check(key, count, english):
+            for language in ('en', 'de', 'es'):
+                label = _load_catalog(language)[
+                    'shopping_list.item_details.' + key
+                ].format(count=count)
+                if language == 'en':
+                    self.assertEqual(label, english)
+                page = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE=language)
+                rows = self.client.get(
+                    self.url, {'rows_only': '1'}, HTTP_ACCEPT_LANGUAGE=language,
+                ).json()['rows_html']
+                self.assertIn(rows, page.content.decode())
+                details = rows.split('<template class="item-details-template">', 1)[1]
+                self.assertIn(f'title="{label}" aria-label="{label}"', details)
+
+        self.action(self.list_item_a, 'add_to_basket')
+        check('basket_one', 1, '1 unit is in a basket')
+        self.action(self.list_item_a, 'add_to_basket')
+        self.action(self.list_item_a, 'add_to_basket')
+        check('basket_many_one_basket', 3, '3 units are in a basket')
+        self.action(self.list_item_a, 'remove_from_basket')
+        self.client.force_login(self.admin_a)
+        self.action(self.list_item_a, 'add_to_basket')
+        check('basket_many_baskets', 3, '3 units are in baskets')
 
     def test_modal_basket_indicator_includes_filtered_out_basket_units(self):
         from .models import Shop
@@ -1481,6 +1512,10 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         hidden.in_basket = True
         hidden.put_in_basket_by = self.admin_a
         hidden.save()
+        visible = add_test_units(self.list_item_a, 1)[0]
+        visible.in_basket = True
+        visible.put_in_basket_by = self.member_a
+        visible.save()
         self.list_item_a.date_bought = timezone.now()
         self.list_item_a.quantity_bought = 1
         self.list_item_a.buyer = self.member_a
@@ -1488,8 +1523,8 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         page = self.client.get(self.url, {
             'filter_applied': '1', 'filter_shops': [self.shop_a.pk],
         })
-        self.assertTrue(page.context['shopping_list'][0].bought_only)
         self.assertIn('modal-basket-status--full', page.content.decode())
+        self.assertIn('title="2 units are in baskets"', page.content.decode())
 
     def test_details_table_renders_localized_counts_in_page_and_refresh(self):
         import re
@@ -1508,12 +1543,12 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
             labels = [
                 catalog['shopping_list.status.total'],
                 catalog['shopping_list.item_details.outstanding'],
-                catalog['shopping_list.status.in_basket'],
+                catalog['shopping_list.status.in_one_basket' if counts[2] else 'shopping_list.status.in_basket'],
                 catalog['shopping_list.status.bought'],
             ]
             table = rows.split('<table class="unit-breakdown">', 1)[1].split('</table>', 1)[0]
             cells = re.findall(
-                r'<tr><th scope="row">([^<]+)</th><td><span class="[^"]+">(\d+)</span></td></tr>',
+                r'<tr><th scope="row"[^>]*>([^<]+)</th><td><span class="[^"]+">(\d+)</span></td></tr>',
                 table,
             )
             self.assertEqual(cells, list(zip(map(escape, labels), map(str, counts))))
@@ -1533,6 +1568,38 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         self.client.post(self.url, {'action': 'buy_basket'})
         rows = check_table('en', (3, 0, 0, 3))
         self.assertIn('Bought by member_a: 3', rows)
+
+    def test_basket_heading_matches_shoppers_on_both_pages(self):
+        import re
+        from .templatetags.i18n_json import _load_catalog
+
+        add_test_units(self.list_item_a, 2)
+        self.client.post(self.url_a('add_to_shopping_list'), {
+            'selected-products': [self.product_a.pk],
+        })
+
+        def check(key):
+            for language in ('en', 'de', 'es'):
+                label = _load_catalog(language)['shopping_list.status.' + key]
+                shopping = self.client.get(
+                    self.url, {'rows_only': '1'}, HTTP_ACCEPT_LANGUAGE=language,
+                ).json()['rows_html']
+                products = self.client.get(
+                    self.url_a('product_list'), HTTP_ACCEPT_LANGUAGE=language,
+                ).content.decode()
+                for html in (shopping, products):
+                    heading = re.search(r'class="unit-basket-heading"[^>]*>([^<]+)</th>', html)
+                    self.assertIsNotNone(heading)
+                    self.assertEqual(heading.group(1), label)
+
+        check('in_basket')
+        for _ in range(3):
+            self.action(self.list_item_a, 'add_to_basket')
+        check('in_one_basket')
+        unit = ListItem.objects.filter(product=self.product_a, in_basket=True).last()
+        unit.put_in_basket_by = self.admin_a
+        unit.save()
+        check('in_basket')
 
     def test_confirmed_extra_increases_required_quantity(self):
         add_test_units(self.list_item_a, 2)
@@ -1622,6 +1689,9 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
              product.list_basket_quantity, product.list_bought_quantity),
             (5, 0, 3, 2),
         )
+        self.client.post(self.url_a('add_to_shopping_list'), {
+            'selected-products': [self.product_a.pk],
+        })
         for language in ('en', 'de', 'es'):
             catalog = _load_catalog(language)
             products_html = self.client.get(
@@ -1631,15 +1701,12 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
                 self.url, {'rows_only': '1'}, HTTP_ACCEPT_LANGUAGE=language,
             ).json()['rows_html'].split('<template class="item-details-template">', 1)[1]
             for key in ('shopping_list.status.total', 'shopping_list.item_details.outstanding',
-                        'shopping_list.status.in_basket', 'shopping_list.status.bought'):
+                        'shopping_list.status.in_one_basket', 'shopping_list.status.bought'):
                 label = escape(catalog[key])
                 self.assertIn(label, products_html)
                 self.assertIn(label, details)
             self.assertNotIn(escape(catalog['shopping_list.cancelled_heading']) + ':', details)
             self.assertNotIn('Cancelled by', details)
-        self.client.post(self.url_a('add_to_shopping_list'), {
-            'selected-products': [self.product_a.pk],
-        })
         conflicts = self.client.get(self.url_a('product_list')).context['duplicate_conflicts']
         self.assertEqual(conflicts[0]['on_list_quantity'], 5)
         response = self.action(units[2], 'add_to_basket')
@@ -1718,7 +1785,7 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
 
         add_test_units(self.list_item_a, 2)
 
-        def row_html(language='en', quantity=3):
+        def row_html(language='en', quantity=3, icon='arrow'):
             page = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE=language)
             refresh = self.client.get(
                 self.url, {'rows_only': '1'}, HTTP_ACCEPT_LANGUAGE=language,
@@ -1727,6 +1794,25 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
             self.assertIn(f'Product A</a> x {quantity}', refresh)
             self.assertNotIn('quantity-ring', refresh)
             self.assertIn('data-basket-action="add_to_basket"', refresh)
+            basket_button = refresh.split('data-basket-action="add_to_basket"', 1)[1].split('</button>', 1)[0]
+            adjust_button = refresh.split('data-item-details', 1)[1].split('</button>', 1)[0]
+            for name, marker in (
+                ('arrow', 'basket-action-arrow'),
+                ('basket', 'basket-status-icon--basket'),
+                ('check', 'fa-check'),
+            ):
+                if name == icon:
+                    self.assertIn(marker, basket_button)
+                else:
+                    self.assertNotIn(marker, basket_button)
+            expected_icon = (
+                'quantity-adjust.svg' if icon == 'arrow'
+                else 'quantity-adjust-plus-only.svg'
+            )
+            self.assertIn(f'shopping_list/icons/{expected_icon}', adjust_button)
+            self.assertIn('width="32" height="32" alt="" aria-hidden="true"', adjust_button)
+            self.assertNotIn('basket-status-icon', adjust_button)
+            self.assertNotIn('fa-check', adjust_button)
             return refresh.split('<template class="item-details-template">', 1)[0]
 
         self.assertIn('basket-primary--none', row_html())
@@ -1736,7 +1822,7 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         self.action(self.list_item_a, 'add_to_basket')
         self.action(self.list_item_a, 'add_to_basket')
         for language in ('en', 'de', 'es'):
-            summary = row_html(language)
+            summary = row_html(language, icon='basket')
             self.assertIn('basket-primary--complete', summary)
             self.assertIn('basket-status-icon--basket', summary)
             self.assertIn(
@@ -1747,25 +1833,25 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
             'extra_confirmation_required'
         ])
         self.action(self.list_item_a, 'confirm_extra_to_basket')
-        summary = row_html(quantity=4)
+        summary = row_html(quantity=4, icon='basket')
         self.assertIn('basket-primary--complete', summary)
         self.assertIn('basket-status-icon--basket', summary)
         added = ListItem.objects.filter(product=self.product_a).latest('pk')
         self.action(added, 'remove_from_basket')
         self.assertIn('basket-primary--partial', row_html(quantity=4))
         self.action(self.list_item_a, 'add_to_basket')
-        self.assertIn('basket-primary--complete', row_html(quantity=4))
+        self.assertIn('basket-primary--complete', row_html(quantity=4, icon='basket'))
 
         self.client.post(self.url, {'action': 'buy_basket'})
         self.client.force_login(self.member_a)
         self.client.post(self.url, {'action': 'buy_basket'})
-        summary = row_html(quantity=4)
+        summary = row_html(quantity=4, icon='check')
         self.assertIn('fa-check', summary)
         self.assertNotIn('basket-status-icon--basket', summary)
         self.action(self.list_item_a, 'confirm_extra_to_basket')
-        self.assertIn('basket-status-icon--basket', row_html(quantity=5))
+        self.assertIn('basket-status-icon--basket', row_html(quantity=5, icon='basket'))
         self.client.post(self.url, {'action': 'buy_basket'})
-        self.assertIn('fa-check', row_html(quantity=5))
+        self.assertIn('fa-check', row_html(quantity=5, icon='check'))
 
 
 class UnitConcurrencyTests(TwoFamilyFixtureMixin, TransactionTestCase):

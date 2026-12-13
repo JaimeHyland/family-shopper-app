@@ -211,11 +211,13 @@ def aggregate_product_rows(
             progress = {
                 'required': visible_required,
                 'basket': row.basket_count,
+                'basket_owners': len(row.basket_groups),
                 'bought': row.bought_count,
             }
         row.required_quantity = progress['required']
         row.covered_quantity = progress['basket'] + progress['bought']
         row.progress_basket_count = progress['basket']
+        row.progress_basket_owner_count = progress['basket_owners']
         row.progress_bought_count = progress['bought']
         row.outstanding_quantity = max(0, row.required_quantity - row.covered_quantity)
         row.bought_only = (
@@ -346,6 +348,7 @@ def broadcast_product_list_status(family, product, user):
                     'list_unbasketed_quantity', 0,
                 ),
                 'list_basket_quantity': status.get('list_basket_quantity', 0),
+                'list_basket_owner_count': status.get('list_basket_owner_count', 0),
                 'list_bought_quantity': status.get('list_bought_quantity', 0),
                 'list_anchor_item_id': status.get('list_anchor_item_id'),
                 'list_removable_item_id': status.get('list_removable_item_id'),
@@ -510,6 +513,17 @@ def _get_product_list_status(family, product_ids):
                 date_bought__isnull=True, cancelled=False, in_basket=True,
             ),
         ),
+        list_basket_owner_count=Count(
+            'put_in_basket_by', distinct=True, filter=Q(
+                date_bought__isnull=True, cancelled=False, in_basket=True,
+            ),
+        ),
+        unattributed_basket_quantity=Count(
+            'pk', filter=Q(
+                date_bought__isnull=True, cancelled=False, in_basket=True,
+                put_in_basket_by__isnull=True,
+            ),
+        ),
         list_bought_quantity=Count(
             'pk', filter=Q(cancelled=False, date_bought__isnull=False),
         ),
@@ -521,6 +535,7 @@ def _get_product_list_status(family, product_ids):
     )
     statuses = {}
     for row in rows:
+        row['list_basket_owner_count'] += bool(row.pop('unattributed_basket_quantity'))
         total = row['list_total_quantity']
         bought = row['list_bought_quantity']
         row['list_required_quantity'] = total
@@ -894,6 +909,7 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
             product_id: {
                 'required': status['list_total_quantity'],
                 'basket': status['list_basket_quantity'],
+                'basket_owners': status['list_basket_owner_count'],
                 'bought': status['list_bought_quantity'],
             }
             for product_id, status in _get_product_list_status(

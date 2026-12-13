@@ -63,10 +63,12 @@ test('product quantity and duplicate prompt update live, including a filtered ro
         '.unit-total-quantity', '.unit-unassigned-quantity',
         '.unit-basket-quantity', '.unit-bought-quantity',
     ].map(selector => [selector, {textContent: ''}]));
+    const basketHeading = {dataset: {one: 'In a basket', many: 'In baskets'}};
     let canRemove = true;
     const controls = {
         querySelector: selector => ({
             ...dialogCounts,
+            '.unit-basket-heading': basketHeading,
             '[data-basket-action="add_unit"]': addButton,
             '.quantity-add-control': addControl,
             '.quantity-remove-control': canRemove ? dialogRemoveControl : null,
@@ -100,14 +102,16 @@ test('product quantity and duplicate prompt update live, including a filtered ro
         },
     });
     vm.runInContext(source, context);
-    for (const [total, required, unbasketed, basket, bought] of [
-        [2, 2, 2, 0, 0], [3, 3, 3, 0, 0], [4, 3, 1, 2, 1], [0, 0, 0, 0, 0],
+    for (const [total, required, unbasketed, basket, bought, owners] of [
+        [2, 2, 2, 0, 0, 0], [3, 3, 0, 3, 0, 1],
+        [4, 3, 1, 2, 1, 2], [0, 0, 0, 0, 0, 0],
     ]) {
         context.updateProductListStatus({
             product_id: 7, list_total_quantity: total,
             list_required_quantity: required,
             list_unbasketed_quantity: unbasketed,
             list_basket_quantity: basket, list_bought_quantity: bought,
+            list_basket_owner_count: owners,
             list_anchor_item_id: total ? 7 : null,
             list_removable_item_id: unbasketed ? 42 : null,
         });
@@ -115,6 +119,7 @@ test('product quantity and duplicate prompt update live, including a filtered ro
         assert.equal(dialogCounts['.unit-total-quantity'].textContent, total);
         assert.equal(dialogCounts['.unit-unassigned-quantity'].textContent, unbasketed);
         assert.equal(dialogCounts['.unit-basket-quantity'].textContent, basket);
+        assert.equal(basketHeading.textContent, owners === 1 ? 'In a basket' : 'In baskets');
         assert.equal(dialogCounts['.unit-bought-quantity'].textContent, bought);
         assert.equal(addButton.disabled, !total);
         assert.equal(dialogRemoveButton.disabled, !unbasketed);
@@ -572,4 +577,35 @@ test('final-unit confirmation stays inside item modal and cancels or confirms on
     handlers.confirm();
     handlers.confirm();
     assert.deepEqual(calls, ['refresh', [42, 'cancel_final_unit'], 'submit']);
+});
+
+test('basket status tooltip stays inside the dialog after scrolling', () => {
+    const template = readFileSync(join(__dirname, 'templates/shopping_list/shopping_list.html'), 'utf8');
+    const start = template.indexOf('    function positionBasketTooltip()');
+    const end = template.indexOf('    function activateBasketTooltip(', start);
+    assert(start >= 0 && end > start);
+    const position = {};
+    let icon = {left: 280, top: 200, bottom: 244};
+    const context = vm.createContext({
+        activeTooltip: {
+            isConnected: true,
+            classList: {add: () => {}},
+            style: {setProperty: (name, value) => { position[name] = parseFloat(value); }},
+            getBoundingClientRect: () => icon,
+        },
+        getComputedStyle: () => ({content: '"Basket"', width: '180px', height: '70px'}),
+        modal: {querySelector: () => ({
+            getBoundingClientRect: () => ({left: 8, right: 312, top: 8, bottom: 400}),
+        })},
+    });
+    vm.runInContext(template.slice(start, end), context);
+    context.positionBasketTooltip();
+    assert(position['--dialog-tooltip-left'] + 180 <= 312);
+    assert(position['--dialog-tooltip-top'] + 70 < icon.top);
+
+    icon = {left: 40, top: 20, bottom: 64};
+    context.positionBasketTooltip();
+    assert(position['--dialog-tooltip-left'] >= 8);
+    assert(position['--dialog-tooltip-top'] > icon.bottom);
+    assert(position['--dialog-tooltip-top'] + 70 <= 400);
 });

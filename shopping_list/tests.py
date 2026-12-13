@@ -2919,11 +2919,29 @@ class ProductCatalogueQuantityTests(TwoFamilyTestCase):
                 'list_total_quantity': 4,
                 'list_unbasketed_quantity': 1,
                 'list_basket_quantity': 2,
+                'list_basket_owner_count': 2,
                 'list_bought_quantity': 1,
                 'list_anchor_item_id': self.list_item_a.pk,
                 'list_removable_item_id': self.list_item_a.pk,
             }},
         )
+
+    def test_basket_owner_count_groups_units_by_shopper_including_unknown(self):
+        units = add_test_units(self.list_item_a, 4)
+        for unit, owner in zip(
+            [self.list_item_a, *units], [self.member_a, self.member_a, self.admin_a, None, None],
+        ):
+            unit.in_basket = True
+            unit.put_in_basket_by = owner
+            unit.save()
+        status = _get_product_list_status(self.family_a, [self.product_a.id])[self.product_a.id]
+        self.assertEqual(status['list_basket_quantity'], 5)
+        self.assertEqual(status['list_basket_owner_count'], 3)
+        units[1].cancelled = True
+        units[1].save()
+        status = _get_product_list_status(self.family_a, [self.product_a.id])[self.product_a.id]
+        self.assertEqual(status['list_basket_quantity'], 4)
+        self.assertEqual(status['list_basket_owner_count'], 2)
 
     def test_cancelled_unit_is_excluded_even_if_bought_and_basketed(self):
         self.list_item_a.date_bought = timezone.now()
@@ -3383,6 +3401,7 @@ class ProductCatalogueStatusWebSocketTests(
                 self.assertEqual(status['list_total_quantity'], 1)
                 self.assertEqual(status['list_unbasketed_quantity'], unbasketed)
                 self.assertEqual(status['list_basket_quantity'], basket)
+                self.assertEqual(status['list_basket_owner_count'], basket)
                 self.assertEqual(status['list_bought_quantity'], 0)
         finally:
             await communicator.disconnect()

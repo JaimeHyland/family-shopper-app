@@ -734,6 +734,9 @@ function updateQuantityControls(container, data) {
     container.querySelector('.unit-total-quantity').textContent = data.list_total_quantity;
     container.querySelector('.unit-unassigned-quantity').textContent = data.list_unbasketed_quantity;
     container.querySelector('.unit-basket-quantity').textContent = data.list_basket_quantity;
+    const basketHeading = container.querySelector('.unit-basket-heading');
+    basketHeading.textContent = data.list_basket_owner_count === 1
+        ? basketHeading.dataset.one : basketHeading.dataset.many;
     container.querySelector('.unit-bought-quantity').textContent = data.list_bought_quantity;
     const add = container.querySelector('[data-basket-action="add_unit"]');
     add.dataset.itemId = data.list_anchor_item_id || '';

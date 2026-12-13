@@ -8,24 +8,28 @@
 ## Checks
 
 1. Both pages show `Milk x 3`, a very pale green basket-and-down-arrow
-   button and a neutral adjustment button on the right. A product with one required unit has
+   button and a plus/minus adjustment button on the right. A product with one required unit has
    no suffix. Hover and keyboard-focus both controls: the basket tooltip
    says "3 items outstanding; add 1 to basket." and the adjustment tooltip
    says "Adjust quantity on list". Check that both tabs update live.
 2. The first member puts one unit in their basket. Both pages update without
-   reloading: the button is darker pastel green, with the neutral adjustment icon. The
+   reloading: the button is darker pastel green, with the active plus/minus icon. The
    right-hand button opens a modal titled
-   Milk. Its table shows Total on list 3, Outstanding 2, In baskets 1 and
+   Milk. Its table shows Total on list 3, Outstanding 2, In a basket 1 and
    Bought 0; shopper names and secondary controls appear below it. A basket
    containing an item appears to the right of those controls.
 3. With one unit outstanding, the basket tooltip says "1 item outstanding;
    add 1 to basket." The first member puts the remaining unit in their basket.
    Both tabs now show a disabled basket button with the tooltip "All items
    collected" and "All bought or in a basket. Add another to list?" on the
-   adjustment button. The latter remains enabled
-   with a labelled basket icon. In
+   adjustment button. The disabled button shows a labelled full basket; the
+   adjustment button remains enabled with a greyed-out minus. In
    the modal, the basket indicator looks full; it also looks full if bought
-   and basketed units together cover the required quantity.
+   and basketed units together cover the required quantity. Its tooltip reports
+   the number of units and whether they are in one basket or several; check
+   one unit, three units in one basket and three across two baskets. Check the
+   table says "In a basket" for one basket and "In baskets" for none or several,
+   on both Shopping List and Products, including live changes with dialogs open.
 4. The second member opens the adjustment dialog and adds one to the list.
    Both tabs show `Milk x 4`, Outstanding 1 and an enabled basket button.
    Put the new unit in their basket, then return it using Details: the list
@@ -34,7 +38,7 @@
    confirmation: all basket contents remain unchanged. Open it again and
    confirm; only the current member's basket is bought. Repeat for the
    other member. The row stays visible with a full-green button and a
-   labelled tick and disabled basket button. Its tooltip changes to "All
+   labelled tick on the disabled basket button. Its tooltip changes to "All
    done" without the button becoming enabled. Both tabs show "Purchase
    complete. Add another to list?" on the adjustment button. Add another
    unit through the dialog and check that the basket button is enabled.
@@ -47,12 +51,17 @@
    and a basket purchase notification while it is open.
 8. Close the modal using its Close button, then reopen it and press Escape.
    In both cases focus returns to the adjustment button at the same place
-   in the list. The underlying row does not change height while it is open.
+   in the list. On phone and desktop, hover the full-basket icon: its entire
+   tooltip is readable, including after scrolling the dialog. The X has no
+   tooltip. Close the dialog and check that the tooltip disappears. The underlying row
+   does not change height while it is open.
 9. Check keyboard operation, narrow screens, all grouping modes, filters,
    modal controls, and English, German and Spanish. On a phone the four
    quantities form label/count rows; on a wide screen they sit side by side.
    The adjustment button is to the right of the basket action. Check that the action
-   icon differs from the filled-basket status icon. Confirm that cancelled products have no basket
+   icon differs from the filled-basket status icon. At phone width, check that
+   both signs are legible and tapping either side opens the same dialog.
+   Confirm that cancelled products have no basket
    action and that the bought visibility toggle works.
 10. At phone and desktop widths in each language, check Group by and Filter
     are subdued and Add items is green. With a long list, check the fixed

@@ -95,7 +95,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="itemDetailsModalLabel"></h5>
-        <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
       </div>
       <div class="modal-body">
         <div id="itemDetailsBasketNotice" role="status" aria-live="polite"
@@ -245,5 +245,41 @@
     }
   })();
 
+  (function() {
+    const modal = document.getElementById('itemDetailsModal');
+    let activeTooltip = null;
+
+    function positionBasketTooltip() {
+      if (!activeTooltip || !activeTooltip.isConnected) return;
+      activeTooltip.classList.add('dialog-tooltip-positioned');
+      const style = getComputedStyle(activeTooltip, '::before');
+      if (style.content === 'none') return;
+      const width = parseFloat(style.width);
+      const height = parseFloat(style.height);
+      const icon = activeTooltip.getBoundingClientRect();
+      const dialog = modal.querySelector('.modal-content').getBoundingClientRect();
+      const margin = 8;
+      const gap = 6;
+      const left = Math.max(dialog.left + margin, Math.min(icon.left, dialog.right - margin - width));
+      const above = icon.top - height - gap;
+      const top = above >= dialog.top + margin ? above : icon.bottom + gap;
+      activeTooltip.style.setProperty('--dialog-tooltip-left', `${left}px`);
+      activeTooltip.style.setProperty('--dialog-tooltip-top',
+        `${Math.max(dialog.top + margin, Math.min(top, dialog.bottom - margin - height))}px`);
+    }
+
+    function activateBasketTooltip(event) {
+      const tooltip = event.target.closest('.modal-basket-status');
+      if (!tooltip || !modal.contains(tooltip)) return;
+      activeTooltip = tooltip;
+      positionBasketTooltip();
+    }
+
+    modal.addEventListener('mouseover', activateBasketTooltip);
+    modal.addEventListener('focusin', activateBasketTooltip);
+    modal.querySelector('.modal-body').addEventListener('scroll', positionBasketTooltip);
+    window.addEventListener('resize', positionBasketTooltip);
+    modal.addEventListener('hidden.bs.modal', function() { activeTooltip = null; });
+  })();
 </script>
 {% endblock %}
