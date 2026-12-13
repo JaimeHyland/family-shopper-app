@@ -39,40 +39,58 @@ test('buy basket confirmation submits once until the request finishes', async ()
 test('product quantity and duplicate prompt update live, including a filtered row', () => {
     const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
     const source = template.slice(
-        template.indexOf('function updateProductListStatus('),
+        template.indexOf('function updateRemoveControl('),
         template.indexOf('// Tracks whether the "list complete"'),
     );
-    const hidden = new Set(['d-none']);
-    const elements = Object.fromEntries([
-        '.on-list-quantity', '.on-list-unbasketed-quantity',
-        '.on-list-basket-quantity', '.on-list-bought-quantity',
-    ].map(selector => [selector, {textContent: ''}]));
-    elements['.on-list-badge'] = {
-        classList: {
-            add: name => hidden.add(name),
-            remove: name => hidden.delete(name),
-        },
+    const elements = {};
+    const makeButton = () => ({
+        disabled: false, dataset: {},
+        setAttribute: () => {}, getAttribute: () => 'Add',
+    });
+    const addButton = makeButton();
+    const addControl = {
+        classList: {toggle: () => {}},
+        setAttribute: () => {}, removeAttribute: () => {},
     };
-    const removeButton = {disabled: false, dataset: {}};
-    const removeAttributes = {};
-    const removeControl = {
+    const dialogRemoveButton = makeButton();
+    const dialogRemoveControl = {
         dataset: {enabledTitle: 'Remove', disabledTitle: 'Unavailable'},
-        classList: {toggle: (name, value) => { removeAttributes[name] = value; }},
-        setAttribute: (name, value) => { removeAttributes[name] = value; },
-        removeAttribute: name => { delete removeAttributes[name]; },
-        querySelector: () => removeButton,
+        classList: {toggle: () => {}},
+        setAttribute: () => {}, removeAttribute: () => {},
+        querySelector: () => dialogRemoveButton,
     };
-    elements['.product-remove-control'] = removeControl;
-    const conflictElements = {
-        '.duplicate-required-quantity': {textContent: ''},
-        '.duplicate-next-quantity': {textContent: ''},
+    const dialogCounts = Object.fromEntries([
+        '.unit-total-quantity', '.unit-unassigned-quantity',
+        '.unit-basket-quantity', '.unit-bought-quantity',
+    ].map(selector => [selector, {textContent: ''}]));
+    let canRemove = true;
+    const controls = {
+        querySelector: selector => ({
+            ...dialogCounts,
+            '[data-basket-action="add_unit"]': addButton,
+            '.quantity-add-control': addControl,
+            '.quantity-remove-control': canRemove ? dialogRemoveControl : null,
+        })[selector],
+    };
+    const message = {
+        dataset: {message: '{quantity} × {name}', name: 'Crackers'},
+        textContent: '',
+    };
+    const productButton = {dataset: {adjustTitle: 'Adjust', addTitle: 'Add'}};
+    const nameClasses = new Set();
+    elements['.product-add-btn'] = productButton;
+    elements['.product-name-text'] = {
+        classList: {toggle: (name, value) => value ? nameClasses.add(name) : nameClasses.delete(name)},
     };
     let rendered = true;
     const context = vm.createContext({
         document: {
             querySelector: selector => {
+                if (selector === "#itemDetailsContent .quantity-controls[data-product-id='7']") {
+                    return controls;
+                }
                 if (selector === ".duplicate-product-conflict[data-product-id='7']") {
-                    return {querySelector: name => conflictElements[name]};
+                    return {querySelector: name => name === '.duplicate-message' ? message : controls};
                 }
                 assert.equal(selector, ".product-row[data-product-id='7']");
                 return rendered ? {
@@ -90,23 +108,23 @@ test('product quantity and duplicate prompt update live, including a filtered ro
             list_required_quantity: required,
             list_unbasketed_quantity: unbasketed,
             list_basket_quantity: basket, list_bought_quantity: bought,
+            list_anchor_item_id: total ? 7 : null,
             list_removable_item_id: unbasketed ? 42 : null,
         });
-        assert.equal(conflictElements['.duplicate-required-quantity'].textContent, required);
-        assert.equal(conflictElements['.duplicate-next-quantity'].textContent, required + 1);
-        assert.equal(elements['.on-list-quantity'].textContent, total);
-        assert.equal(elements['.on-list-unbasketed-quantity'].textContent, unbasketed);
-        assert.equal(elements['.on-list-basket-quantity'].textContent, basket);
-        assert.equal(elements['.on-list-bought-quantity'].textContent, bought);
-        assert.equal(hidden.has('d-none'), total === 0);
-        assert.equal(removeButton.disabled, !unbasketed);
-        assert.equal(removeButton.dataset.itemId, unbasketed ? 42 : '');
-        assert.equal(removeControl.title, unbasketed ? 'Remove' : 'Unavailable');
-        assert.equal(removeAttributes['d-none'], total === 0);
+        assert.equal(message.textContent, `${total} × Crackers`);
+        assert.equal(dialogCounts['.unit-total-quantity'].textContent, total);
+        assert.equal(dialogCounts['.unit-unassigned-quantity'].textContent, unbasketed);
+        assert.equal(dialogCounts['.unit-basket-quantity'].textContent, basket);
+        assert.equal(dialogCounts['.unit-bought-quantity'].textContent, bought);
+        assert.equal(addButton.disabled, !total);
+        assert.equal(dialogRemoveButton.disabled, !unbasketed);
+        assert.equal(productButton.title, total ? 'Adjust' : 'Add');
+        assert.equal(nameClasses.has('fw-bold'), !!total);
     }
     rendered = false;
-    context.updateProductListStatus({product_id: 7, list_required_quantity: 3});
-    assert.equal(conflictElements['.duplicate-required-quantity'].textContent, 3);
+    canRemove = false;
+    context.updateProductListStatus({product_id: 7, list_total_quantity: 3});
+    assert.equal(message.textContent, '3 × Crackers');
 });
 
 test('Products restored from browser history reloads current quantities', () => {
@@ -441,77 +459,34 @@ test('disabled controls, final-unit confirmation and dismissal', async () => {
     assert.equal(shows, 2);
 });
 
-test('extra-unit confirmation cancels without mutation and confirms exactly once', async () => {
+test('stale last-unit basket action reports rejection and refreshes the row', async () => {
     const template = readFileSync(join(__dirname, 'templates/base.html'), 'utf8');
     const source = template.slice(template.indexOf('function getBootstrapInstance('),
-        template.indexOf('function buyMyBasket()')) + '\n' +
-        template.slice(template.indexOf("document.addEventListener('click', function(event) {"),
-            template.indexOf('function showBasketBoughtModal')) + '\n' +
-        template.slice(template.indexOf('let extraUnitId = null;'),
-            template.indexOf('// Updates (or hides) a product catalogue row'));
-    const handlers = {}, fields = {'item-id': {value: ''}, 'action-type': {value: ''}};
-    const modal = {addEventListener: (name, fn) => { handlers.hidden = fn; }};
-    const description = {dataset: {
-        singular: 'The required unit of {name} is covered.',
-        plural: 'All {count} required units of {name} are covered; increase from {count} to {next}?',
-    }};
-    const confirm = {dataset: {label: 'Increase to {next} and add'},
-        addEventListener: (name, fn) => { handlers.confirm = fn; }};
-    let response = {ok: false, status: 409, json: async () => ({
-        extra_confirmation_required: true, item_id: 42, required: 3,
-        product_name: '<Milk>',
-    })};
-    const calls = [];
+        template.indexOf('function buyMyBasket()'));
+    let requests = 0, refreshes = 0, message;
     const context = vm.createContext({
         document: {
-            getElementById: id => ({
-                'shopping-list-form': {getAttribute: () => '/shopping-list/'},
-                'extraUnitModal': modal, 'extraUnitModalDescription': description,
-                'confirm-extra-unit': confirm, ...fields,
-            })[id],
-            addEventListener: (name, fn) => { handlers.click = fn; },
+            getElementById: () => ({getAttribute: () => '/shopping-list/'}),
         },
-        bootstrap: {Modal: class {
-            static getInstance() { return null; }
-            show() {}
-            hide() { handlers.hidden(); }
-        }},
         FormData: class {},
         fetch: () => {
-            calls.push([fields['item-id'].value, fields['action-type'].value]);
-            return Promise.resolve(response);
+            requests++;
+            return Promise.resolve({ok: false, status: 409, json: async () => ({
+                extra_confirmation_required: true,
+            })});
         },
         getCSRFToken: () => '',
-        refreshShoppingListRows: () => {},
-        pendingRowFocus: null,
+        refreshShoppingListRows: () => { refreshes++; },
+        I18N: {'shopping_list.action_rejected': 'List changed'},
         console,
-        alert: () => assert.fail('Unexpected alert'),
+        alert: value => { message = value; },
         window: {location: {reload: () => assert.fail('Unexpected reload')}},
     });
     vm.runInContext(source, context);
-    const button = {disabled: false, dataset: {itemId: '42', basketAction: 'add_to_basket'}};
-    const click = () => handlers.click({target: {
-        closest: selector => selector === '[data-basket-action]' ? button : null,
-    }});
-    const settle = () => new Promise(resolve => setImmediate(resolve));
-    click();
-    await settle();
-    assert.equal(description.textContent, 'All 3 required units of <Milk> are covered; increase from 3 to 4?');
-    assert.equal(confirm.textContent, 'Increase to 4 and add');
-    handlers.hidden();
-    handlers.confirm.call(confirm);
-    assert.equal(calls.length, 1);
-    button.disabled = false;
-    click();
-    await settle();
-    response = {ok: true, status: 200};
-    handlers.confirm.call(confirm);
-    handlers.confirm.call(confirm);
-    await settle();
-    assert.deepEqual(calls, [
-        ['42', 'add_to_basket'], ['42', 'add_to_basket'],
-        [42, 'confirm_extra_to_basket'],
-    ]);
+    await context.submitForm();
+    assert.equal(requests, 1);
+    assert.equal(refreshes, 1);
+    assert.equal(message, 'List changed');
 });
 
 test('open item modal refreshes server details and handles removed rows without stealing outside focus', () => {

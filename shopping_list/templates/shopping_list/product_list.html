@@ -84,9 +84,7 @@
   </div>
 </div>
 
-<!-- Toast for feedback when adding a product to the shopping list fails
-     (e.g. a network hiccup); success is reflected by the row's own "On
-     list" indicator updating via the real-time broadcast. -->
+<!-- Success is reflected by the product row updating via the real-time broadcast. -->
 <div class="toast toast-position align-items-center text-bg-danger border-0" role="alert" aria-live="assertive" aria-atomic="true" id="addToListErrorToast">
   <div class="d-flex">
     <div class="toast-body">Couldn't add that to the shopping list. Please try again.</div>
@@ -186,41 +184,29 @@
       <div class="modal-body">
         {% for conflict in duplicate_conflicts %}
         <div class="border rounded p-3 mb-3 duplicate-product-conflict" data-product-id="{{ conflict.product.id }}">
-          <p>
-            <strong>{{ conflict.product.product_name }}</strong> is already on your
-            shopping list (currently <span class="duplicate-required-quantity">{{ conflict.on_list_quantity }}</span>).
-            What would you like to do?
-          </p>
-
-          <form method="post" action="{% url 'resolve_shopping_list_duplicate' family_slug=request.family.slug %}" class="d-inline">
-            {% csrf_token %}
-            <input type="hidden" name="product_id" value="{{ conflict.product.id }}">
-            <input type="hidden" name="choice" value="increase_quantity">
-            <button type="submit" class="btn btn-primary btn-sm icon-tooltip tooltip-start" title="{% t 'tooltip.increase_quantity' %}">
-              Increase quantity to <span class="duplicate-next-quantity">{{ conflict.on_list_quantity|add:1 }}</span>
-            </button>
-          </form>
+          <p class="duplicate-message" data-name="{{ conflict.product.product_name }}" data-message="{% t 'shopping_list.duplicate_message' %}">{% t 'shopping_list.duplicate_message' quantity=conflict.on_list_quantity name=conflict.product.product_name %}</p>
+          {% include "shopping_list/_quantity_controls.html" with product_id=conflict.product.id product_name=conflict.product.product_name total=conflict.status.list_total_quantity outstanding=conflict.status.list_unbasketed_quantity basket=conflict.status.list_basket_quantity bought=conflict.status.list_bought_quantity add_id=conflict.status.list_anchor_item_id remove_id=conflict.status.list_removable_item_id %}
 
           {% if request.family_membership.is_family_admin %}
-          <form method="post" action="{% url 'resolve_shopping_list_duplicate' family_slug=request.family.slug %}" class="d-inline-flex align-items-center gap-1 mt-2 mt-sm-0">
+          <form method="post" action="{% url 'resolve_shopping_list_duplicate' family_slug=request.family.slug %}" class="d-flex align-items-center gap-1 mt-2">
             {% csrf_token %}
             <input type="hidden" name="product_id" value="{{ conflict.product.id }}">
             <input type="hidden" name="choice" value="create_variant">
             <input type="text" name="variant_name" class="form-control form-control-sm" style="width: auto;" placeholder="New variant name" required>
-            <button type="submit" class="btn btn-secondary btn-sm icon-tooltip" title="{% t 'tooltip.create_variant' %}">Create a variant</button>
+            <button type="submit" class="btn btn-secondary btn-sm icon-tooltip" title="{% t 'tooltip.create_variant' %}">{% t 'shopping_list.create_variant' %}</button>
           </form>
           {% endif %}
-
-          <form method="post" action="{% url 'dismiss_shopping_list_duplicate' family_slug=request.family.slug %}" class="d-inline">
-            {% csrf_token %}
-            <input type="hidden" name="product_id" value="{{ conflict.product.id }}">
-            <button type="submit" class="btn btn-link btn-sm text-muted icon-tooltip tooltip-start" title="{% t 'tooltip.skip_duplicate' %}">Don't add it this time</button>
-          </form>
         </div>
         {% endfor %}
+        <div id="productFinalConfirmation" hidden>
+          <h6>{% t 'shopping_list.final_unit.title' %}</h6>
+          <p>{% t 'shopping_list.final_unit.description' %}</p>
+          <button type="button" class="btn btn-secondary icon-tooltip tooltip-start" id="keep-product-final-unit" title="{% t 'tooltip.keep_final_unit' %}">{% t 'shopping_list.final_unit.dismiss' %}</button>
+          <button type="button" class="btn btn-danger icon-tooltip" id="confirm-product-final-unit" title="{% t 'tooltip.remove_final_unit' %}">{% t 'shopping_list.final_unit.confirm' %}</button>
+        </div>
       </div>
       <div class="modal-footer">
-        <button type="submit" form="duplicateDismissAllForm" class="btn btn-secondary icon-tooltip" title="{% t 'tooltip.close_dialog' %}">Close</button>
+        <button type="submit" form="duplicateDismissAllForm" class="btn btn-secondary icon-tooltip" title="{% t 'tooltip.close_dialog' %}">{% t 'shopping_list.close_modal.close_aria' %}</button>
       </div>
     </div>
   </div>

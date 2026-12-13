@@ -8,48 +8,51 @@
 ## Checks
 
 1. Both pages show `Milk x 3`, a very pale green basket-and-down-arrow
-   button and an empty status slot. A product with one required unit has
-   no suffix. Hover and keyboard-focus the controls to check their tooltips.
+   button and a neutral adjustment button on the right. A product with one required unit has
+   no suffix. Hover and keyboard-focus both controls: the basket tooltip
+   says "3 items outstanding; add 1 to basket." and the adjustment tooltip
+   says "Adjust quantity on list". Check that both tabs update live.
 2. The first member puts one unit in their basket. Both pages update without
-   reloading: the button is darker pastel green, with no icon. The
-   information icon announces "Show item details" and opens a modal titled
+   reloading: the button is darker pastel green, with the neutral adjustment icon. The
+   right-hand button opens a modal titled
    Milk. Its table shows Total on list 3, Outstanding 2, In baskets 1 and
    Bought 0; shopper names and secondary controls appear below it. A basket
    containing an item appears to the right of those controls.
-3. The first member puts the remaining units in their basket. The button
-   becomes full green with a labelled basket icon. It remains enabled. In
+3. With one unit outstanding, the basket tooltip says "1 item outstanding;
+   add 1 to basket." The first member puts the remaining unit in their basket.
+   Both tabs now show a disabled basket button with the tooltip "All items
+   collected" and "All bought or in a basket. Add another to list?" on the
+   adjustment button. The latter remains enabled
+   with a labelled basket icon. In
    the modal, the basket indicator looks full; it also looks full if bought
    and basketed units together cover the required quantity.
-4. The second member presses the button. The confirmation explains that
-   all 3 required units are covered and that adding one will increase the
-   requirement from 3 to 4, with "Increase to 4 and add" and "Cancel".
-   Cancel and verify nothing changes. Repeat and confirm: exactly one unit
-   appears in their basket and the row reads `Milk x 4`. Return that unit
-   using Details: the row still reads `Milk x 4`, the button returns to the
-   darker pastel green without an icon, and Details shows Outstanding 1.
+4. The second member opens the adjustment dialog and adds one to the list.
+   Both tabs show `Milk x 4`, Outstanding 1 and an enabled basket button.
+   Put the new unit in their basket, then return it using Details: the list
+   still requires four, and the basket button is enabled again.
 5. Choose Buy all items in my basket. Check the tooltip, then cancel the
    confirmation: all basket contents remain unchanged. Open it again and
    confirm; only the current member's basket is bought. Repeat for the
    other member. The row stays visible with a full-green button and a
-   labelled tick. Increase the quantity via confirmation: the row count
-   rises by one and the basket icon returns. Buy that unit; the tick
-   returns when no baskets contain Milk.
+   labelled tick and disabled basket button. Its tooltip changes to "All
+   done" without the button becoming enabled. Both tabs show "Purchase
+   complete. Add another to list?" on the adjustment button. Add another
+   unit through the dialog and check that the basket button is enabled.
 6. With one required unit outstanding, press the button concurrently as
-   both members. One succeeds and the other must confirm before the
-   requirement increases. Confirm and cancel on separate attempts.
+   both members. One succeeds; the other is told that the list changed
+   and their row refreshes with the basket button disabled.
 7. Leave the modal open for more than six seconds. Use a secondary control,
    then change Milk from the other member's page: the modal stays open and
    shows each updated breakdown and shopper. Test the final-unit confirmation
    and a basket purchase notification while it is open.
 8. Close the modal using its Close button, then reopen it and press Escape.
-   In both cases focus returns to the information button at the same place
+   In both cases focus returns to the adjustment button at the same place
    in the list. The underlying row does not change height while it is open.
 9. Check keyboard operation, narrow screens, all grouping modes, filters,
    modal controls, and English, German and Spanish. On a phone the four
    quantities form label/count rows; on a wide screen they sit side by side.
-   The information button is to the left of the product name. Check that the action
-   icon differs from the filled-basket status icon and that the status slot
-   keeps controls aligned. Confirm that cancelled products have no basket
+   The adjustment button is to the right of the basket action. Check that the action
+   icon differs from the filled-basket status icon. Confirm that cancelled products have no basket
    action and that the bought visibility toggle works.
 10. At phone and desktop widths in each language, check Group by and Filter
     are subdued, Add items is green and Close & clear list stands out in amber, with
@@ -63,17 +66,22 @@
 
 Use a test product with two bought units, two ordinary units and one
 historical extra in baskets, and one cancelled unit. Shopping List details
-and Products both show Total on list 5, Outstanding 0, In baskets 3 and
+and the Products quantity dialog both show Total on list 5, Outstanding 0, In baskets 3 and
 Bought 2; no cancelled count or attribution is shown in details. Confirm
 the figures in EN/DE/ES, after reload, and in two open tabs. Buy a basket:
 the total stays 5 while the basket and bought counts update. Close and
 clear the list and check that both tabs show only the replacement list.
 
-1. With two required units of a product, select it on Products to open
+1. Select an absent product on Products: one unit is added immediately.
+   Its name becomes bold and its tooltip offers to view or adjust the quantity.
+   Select it again to open the duplicate dialog; its table and +/- controls
+   match Shopping List details. Only Products offers variant creation; only
+   Shopping List offers basket actions.
+   With two required units of a product, select it on Products to open
    the duplicate dialog. Leave that page open in one tab. In another tab,
    add one required unit using Shopping List details. The open Products
-   row and duplicate dialog update to three; returning to Products from
-   Shopping List also shows three.
+   dialog updates to three. Products rows show no inline counts or minus
+   button; the information icon remains available to the left of the name.
 2. Select a product already on the list from Products, then dismiss the
    duplicate dialog with Close. Open Shopping List and return to Products:
    the dialog does not reopen and the product's quantity is unchanged.
@@ -87,9 +95,12 @@ clear the list and check that both tabs show only the replacement list.
    buttons. Check each description is readable, icon-only controls have
    accessible names, and a single tap still activates enabled controls.
 5. With at least two outstanding units, remove one using Shopping List
-   details and one using the Products minus control. Both pages update live
+   details and one using the Products dialog's minus control. Both pages update live
    and each action reduces the total by exactly one. With one outstanding
-   unit left, cancel and then confirm the removal dialog.
+   unit left, cancel and then confirm the removal dialog. When basketed or
+   bought units remain, the minus control is disabled after the last
+   outstanding unit is removed. Remove the final unit of another product
+   and verify its name and tooltip return to the ordinary add state.
 6. With all remaining units in baskets or bought, check removal is
    unavailable and the disabled control explains why. Return a basket
    unit to the list: removal becomes available again on both pages. Check

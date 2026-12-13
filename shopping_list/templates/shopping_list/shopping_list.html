@@ -115,24 +115,6 @@
   </div>
 </div>
 
-<div class="modal fade" id="extraUnitModal" tabindex="-1" aria-labelledby="extraUnitModalLabel" aria-describedby="extraUnitModalDescription" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="extraUnitModalLabel">{% t 'shopping_list.extra_unit.title' %}</h5>
-        <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
-      </div>
-      <div class="modal-body" id="extraUnitModalDescription"
-           data-singular="{% t 'shopping_list.extra_unit.description_one' %}"
-           data-plural="{% t 'shopping_list.extra_unit.description_many' %}"></div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary icon-tooltip tooltip-start" data-bs-dismiss="modal" title="{% t 'tooltip.cancel_extra' %}">{% t 'shopping_list.extra_unit.dismiss' %}</button>
-        <button type="button" class="btn btn-success icon-tooltip" id="confirm-extra-unit" data-label="{% t 'shopping_list.extra_unit.confirm' %}" title="{% t 'tooltip.confirm_extra' %}">{% t 'shopping_list.extra_unit.confirm' %}</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 {% include "shopping_list/_final_unit_modal.html" %}
 
 <!-- Modal to allow the user to filter the shopping list by category/shop -->

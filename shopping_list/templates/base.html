@@ -262,8 +262,8 @@ function submitForm() {
         if (response.status === 409) {
             const data = await response.json();
             if (data.extra_confirmation_required) {
-                showExtraUnitModal(data);
-                return;
+                alert(I18N['shopping_list.action_rejected']);
+                return refreshShoppingListRows();
             }
             if (data.confirmation_required) {
                 showFinalUnitModal(data.item_id);
@@ -589,6 +589,12 @@ function showFinalUnitModal(itemId) {
         document.getElementById('keep-item-details-unit').focus();
         return;
     }
+    const productConfirmation = document.getElementById('productFinalConfirmation');
+    if (productConfirmation && document.getElementById('duplicateProductModal').classList.contains('show')) {
+        productConfirmation.hidden = false;
+        document.getElementById('keep-product-final-unit').focus();
+        return;
+    }
     getBootstrapInstance(bootstrap.Modal, document.getElementById('finalUnitModal')).show();
 }
 const itemDetailsModal = document.getElementById('itemDetailsModal');
@@ -614,6 +620,25 @@ if (itemDetailsModal) {
         const itemId = finalUnitId;
         finalUnitId = null;
         document.getElementById('itemDetailsFinalConfirmation').hidden = true;
+        updateForm(itemId, 'cancel_final_unit');
+        submitForm();
+    });
+}
+const productFinalConfirmation = document.getElementById('productFinalConfirmation');
+if (productFinalConfirmation) {
+    document.getElementById('keep-product-final-unit').addEventListener('click', function() {
+        finalUnitId = null;
+        productFinalConfirmation.hidden = true;
+        if (pendingRowFocus && pendingRowFocus.dataset.itemId) {
+            pendingRowFocus.disabled = false;
+            pendingRowFocus.focus();
+        }
+    });
+    document.getElementById('confirm-product-final-unit').addEventListener('click', function() {
+        if (finalUnitId === null) return;
+        const itemId = finalUnitId;
+        finalUnitId = null;
+        productFinalConfirmation.hidden = true;
         updateForm(itemId, 'cancel_final_unit');
         submitForm();
     });
@@ -681,47 +706,70 @@ function showBasketBoughtModal(buyerDisplayName, itemCount) {
     getBootstrapInstance(bootstrap.Modal, modalElement).show();
 }
 
-let extraUnitId = null;
-function showExtraUnitModal(data) {
-    extraUnitId = data.item_id;
-    const description = document.getElementById('extraUnitModalDescription');
-    const template = data.required === 1 ? description.dataset.singular : description.dataset.plural;
-    const fill = text => text.replace(/\{count\}/g, data.required).replace(/\{next\}/g, data.required + 1).replace(/\{name\}/g, () => data.product_name);
-    description.textContent = fill(template);
-    const confirmButton = document.getElementById('confirm-extra-unit');
-    confirmButton.textContent = fill(confirmButton.dataset.label);
-    confirmButton.disabled = false;
-    getBootstrapInstance(bootstrap.Modal, document.getElementById('extraUnitModal')).show();
-}
-const extraUnitModal = document.getElementById('extraUnitModal');
-if (extraUnitModal) {
-    extraUnitModal.addEventListener('hidden.bs.modal', function() {
-        extraUnitId = null;
-        refreshShoppingListRows();
-    });
-    document.getElementById('confirm-extra-unit').addEventListener('click', function() {
-        if (extraUnitId === null) {
-            return;
-        }
-        const itemId = extraUnitId;
-        extraUnitId = null;
-        this.disabled = true;
-        getBootstrapInstance(bootstrap.Modal, extraUnitModal).hide();
-        updateForm(itemId, 'confirm_extra_to_basket');
-        submitForm();
-    });
+function updateRemoveControl(control, itemId) {
+    if (!control) return;
+    const button = control.querySelector('[data-basket-action="remove_unit"]');
+    const removable = itemId != null;
+    button.disabled = !removable;
+    button.dataset.itemId = itemId || '';
+    button.setAttribute('aria-disabled', String(!removable));
+    control.classList.toggle('icon-tooltip', !removable);
+    control.classList.toggle('tooltip-start', !removable);
+    control.title = removable ? control.dataset.enabledTitle : control.dataset.disabledTitle;
+    if (removable) {
+        control.removeAttribute('tabindex');
+        control.removeAttribute('role');
+        control.removeAttribute('aria-disabled');
+        control.removeAttribute('aria-label');
+    } else {
+        control.setAttribute('tabindex', '0');
+        control.setAttribute('role', 'button');
+        control.setAttribute('aria-disabled', 'true');
+        control.setAttribute('aria-label', control.title);
+    }
 }
 
-// Updates (or hides) a product catalogue row's quantity breakdown.
-// No-ops on pages without a product catalogue, or for a product not
-// currently rendered on this page (e.g. filtered out).
+function updateQuantityControls(container, data) {
+    if (!container) return;
+    container.querySelector('.unit-total-quantity').textContent = data.list_total_quantity;
+    container.querySelector('.unit-unassigned-quantity').textContent = data.list_unbasketed_quantity;
+    container.querySelector('.unit-basket-quantity').textContent = data.list_basket_quantity;
+    container.querySelector('.unit-bought-quantity').textContent = data.list_bought_quantity;
+    const add = container.querySelector('[data-basket-action="add_unit"]');
+    add.dataset.itemId = data.list_anchor_item_id || '';
+    add.disabled = !data.list_anchor_item_id;
+    add.setAttribute('aria-disabled', String(add.disabled));
+    const addControl = container.querySelector('.quantity-add-control');
+    addControl.classList.toggle('icon-tooltip', add.disabled);
+    addControl.classList.toggle('tooltip-start', add.disabled);
+    if (add.disabled) {
+        addControl.setAttribute('tabindex', '0');
+        addControl.setAttribute('role', 'button');
+        addControl.setAttribute('aria-disabled', 'true');
+        addControl.setAttribute('aria-label', add.getAttribute('aria-label'));
+    } else {
+        addControl.removeAttribute('tabindex');
+        addControl.removeAttribute('role');
+        addControl.removeAttribute('aria-disabled');
+        addControl.removeAttribute('aria-label');
+    }
+    updateRemoveControl(container.querySelector('.quantity-remove-control'), data.list_removable_item_id);
+}
+
 function updateProductListStatus(data) {
+    const details = document.querySelector(
+        `#itemDetailsContent .quantity-controls[data-product-id='${data.product_id}']`
+    );
+    updateQuantityControls(details, data);
     const conflict = document.querySelector(
         `.duplicate-product-conflict[data-product-id='${data.product_id}']`
     );
     if (conflict) {
-        conflict.querySelector('.duplicate-required-quantity').textContent = data.list_required_quantity;
-        conflict.querySelector('.duplicate-next-quantity').textContent = data.list_required_quantity + 1;
+        const message = conflict.querySelector('.duplicate-message');
+        message.textContent = message.dataset.message
+            .replace('{quantity}', data.list_total_quantity)
+            .replace('{name}', () => message.dataset.name);
+        updateQuantityControls(conflict.querySelector('.quantity-controls'), data);
     }
     const row = document.querySelector(
         `.product-row[data-product-id='${data.product_id}']`
@@ -729,39 +777,10 @@ function updateProductListStatus(data) {
     if (!row) {
         return;
     }
-    const badge = row.querySelector('.on-list-badge');
-    row.querySelector('.on-list-quantity').textContent = data.list_total_quantity;
-    row.querySelector('.on-list-unbasketed-quantity').textContent = data.list_unbasketed_quantity; // eslint-disable-line
-    row.querySelector('.on-list-basket-quantity').textContent = data.list_basket_quantity; // eslint-disable-line
-    row.querySelector('.on-list-bought-quantity').textContent = data.list_bought_quantity; // eslint-disable-line
-    const removeControl = row.querySelector('.product-remove-control');
-    if (removeControl) {
-        const button = removeControl.querySelector('.product-remove-btn');
-        const removable = data.list_removable_item_id != null;
-        button.disabled = !removable;
-        button.dataset.itemId = data.list_removable_item_id || '';
-        removeControl.classList.toggle('d-none', !data.list_total_quantity);
-        removeControl.classList.toggle('icon-tooltip', !removable);
-        removeControl.classList.toggle('tooltip-start', !removable);
-        removeControl.title = removable
-            ? removeControl.dataset.enabledTitle : removeControl.dataset.disabledTitle;
-        if (removable) {
-            removeControl.removeAttribute('tabindex');
-            removeControl.removeAttribute('role');
-            removeControl.removeAttribute('aria-disabled');
-            removeControl.removeAttribute('aria-label');
-        } else {
-            removeControl.setAttribute('tabindex', '0');
-            removeControl.setAttribute('role', 'button');
-            removeControl.setAttribute('aria-disabled', 'true');
-            removeControl.setAttribute('aria-label', removeControl.title);
-        }
-    }
-    if (data.list_total_quantity) {
-        badge.classList.remove('d-none');
-    } else {
-        badge.classList.add('d-none');
-    }
+    const productButton = row.querySelector('.product-add-btn');
+    productButton.title = data.list_total_quantity
+        ? productButton.dataset.adjustTitle : productButton.dataset.addTitle;
+    row.querySelector('.product-name-text').classList.toggle('fw-bold', !!data.list_total_quantity);
 }
 
 // Tracks whether the "list complete" suggestion has already been shown

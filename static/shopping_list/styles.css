@@ -79,6 +79,11 @@ span.in-basket-text a {
 
 .product-unit-row .item-text {
     min-width: 0;
+    flex-basis: 0;
+}
+
+.product-unit-row .product-name-style {
+    margin-left: 0;
 }
 
 :is(.shopping-list-page, .product-list-page) .shopping-list-group-by select,
@@ -424,14 +429,6 @@ span.in-basket-text a {
     font-size: 1.25rem;
 }
 
-.basket-status-slot {
-    display: inline-flex;
-    flex: 0 0 2rem;
-    height: 44px;
-    align-items: center;
-    justify-content: center;
-}
-
 .icon-tooltip {
     position: relative;
 }
@@ -636,7 +633,7 @@ a.custom-link.text-muted {
     padding: 0.25rem 0.5rem;
 }
 
-#itemDetailsModal .basket-controls svg {
+.basket-controls svg {
     width: 22px;
     height: 22px;
     vertical-align: middle;

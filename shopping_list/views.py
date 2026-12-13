@@ -234,7 +234,7 @@ def aggregate_product_rows(
             'cancelled' if row.all_cancelled else
             'in_basket' if not ordinary and row.basket_groups else 'ordinary'
         )
-        add_sources = ordinary + row.basket_groups
+        add_sources = ordinary + row.basket_groups + row.bought_groups
         row.add_unit_id = add_sources[0].pk if add_sources else None
         row.remove_unit_id = eligible[0].pk if eligible else None
         row.put_in_basket_id = (
@@ -347,6 +347,7 @@ def broadcast_product_list_status(family, product, user):
                 ),
                 'list_basket_quantity': status.get('list_basket_quantity', 0),
                 'list_bought_quantity': status.get('list_bought_quantity', 0),
+                'list_anchor_item_id': status.get('list_anchor_item_id'),
                 'list_removable_item_id': status.get('list_removable_item_id'),
                 'user': user.get_username(),
             }
@@ -484,8 +485,11 @@ def _active_list_items(family):
     )
 
 
-def _get_active_list_item_for_product(family, product, for_update=False):
-    queryset = _active_list_items(family).filter(product=product, cancelled=False)
+def _get_open_list_item_for_product(family, product, for_update=False):
+    queryset = ListItem.objects.filter(
+        family=family, product=product, current=True, cancelled=False,
+        shopping_list__status=ShoppingList.Status.OPEN,
+    )
     if for_update:
         queryset = queryset.select_for_update()
     return queryset.first()
@@ -509,6 +513,7 @@ def _get_product_list_status(family, product_ids):
         list_bought_quantity=Count(
             'pk', filter=Q(cancelled=False, date_bought__isnull=False),
         ),
+        list_anchor_item_id=Min('pk', filter=Q(cancelled=False)),
         list_removable_item_id=Min(
             'pk', filter=Q(cancelled=False, date_bought__isnull=True,
                            in_basket=False, put_in_basket_by__isnull=True),
@@ -566,7 +571,7 @@ def get_pending_duplicate_conflicts(request):
             id=entry.get('product_id'), family=request.family,
         ).first()
         existing_item = (
-            _get_active_list_item_for_product(request.family, product)
+            _get_open_list_item_for_product(request.family, product)
             if product else None
         )
         if product is None or existing_item is None:
@@ -586,6 +591,7 @@ def get_pending_duplicate_conflicts(request):
             'product': product,
             'existing_item': existing_item,
             'on_list_quantity': status['list_required_quantity'],
+            'status': status,
         })
 
     if changed:
@@ -1031,7 +1037,7 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
                 "no longer be changed."
             )
         if item.date_bought is not None and action not in (
-            'add_to_basket', 'confirm_extra_to_basket',
+            'add_unit', 'add_to_basket', 'confirm_extra_to_basket',
         ):
             return self._conflict(
                 item, request, "This item has already been bought.",
@@ -1657,7 +1663,7 @@ class AddToShoppingListView(FamilyMembershipRequiredMixin, View):
                 product = Product.objects.select_for_update().get(
                     pk=product.pk,
                 )
-                existing_item = _get_active_list_item_for_product(
+                existing_item = _get_open_list_item_for_product(
                     request.family, product,
                 )
                 if existing_item is not None:
@@ -1707,7 +1713,7 @@ class ResolveShoppingListDuplicateView(FamilyMembershipRequiredMixin, View):
                 product = get_object_or_404(
                     Product, pk=product_id, family=request.family,
                 )
-                existing_item = _get_active_list_item_for_product(
+                existing_item = _get_open_list_item_for_product(
                     request.family, product, for_update=True,
                 )
 

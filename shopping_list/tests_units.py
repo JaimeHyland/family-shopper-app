@@ -103,7 +103,7 @@ class ConsolidatedProductRowTests(TwoFamilyTestCase):
         self.assertTrue(row.bought_only)
         self.assertEqual(row.progress_state, 'complete')
         self.assertEqual(row.bought_count, 1)
-        self.assertIsNone(row.add_unit_id)
+        self.assertEqual(row.add_unit_id, self.list_item_a.pk)
         self.assertEqual(row.put_in_basket_id, self.list_item_a.pk)
         self.assertIsNone(row.return_unit_id)
 
@@ -178,22 +178,23 @@ class UnitControlTests(TwoFamilyTestCase):
         self.action(self.list_item_a, 'add_to_basket')
         own = self.controls()
         self.assertEqual(set(own), {'add_unit', 'remove_unit', 'add_to_basket', 'remove_from_basket'})
-        self.assertEqual({a for a, b in own.items() if 'disabled' not in b}, {'add_unit', 'add_to_basket', 'remove_from_basket'})
+        self.assertEqual({a for a, b in own.items() if 'disabled' not in b}, {'add_unit', 'remove_from_basket'})
         expected = {
             'add_unit': 'Add one item to the shopping list',
             'remove_unit': 'Remove one from list and reduce the required quantity by one',
-            'add_to_basket': 'Add one to basket',
             'remove_from_basket': 'Return one item from my basket',
         }
         for action, button in {**ordinary, **own}.items():
-            title = expected[action]
+            title = expected.get(action)
             if action != 'add_to_basket':
                 self.assertEqual(button['icon']['aria-hidden'], 'true')
                 self.assertEqual(button['icon']['focusable'], 'false')
-            self.assertEqual(button['title'], title)
+                self.assertEqual(button['title'], title)
+            else:
+                self.assertNotIn('title', button)
             self.assertEqual(
                 button['aria-label'],
-                title if action == 'add_to_basket' else f'Product A: {title}',
+                'Add one to basket' if action == 'add_to_basket' else f'Product A: {title}',
             )
             if 'disabled' in button:
                 self.assertEqual(button['aria-disabled'], 'true')
@@ -201,7 +202,7 @@ class UnitControlTests(TwoFamilyTestCase):
         self.assertEqual(
             set(self.controls()), {'add_unit', 'remove_unit', 'add_to_basket', 'remove_from_basket'},
         )
-        self.assertEqual({a for a, b in self.controls().items() if 'disabled' not in b}, {'add_unit', 'add_to_basket'})
+        self.assertEqual({a for a, b in self.controls().items() if 'disabled' not in b}, {'add_unit'})
         self.client.force_login(self.member_a)
         self.action(self.list_item_a, 'remove_from_basket')
         self.action(self.list_item_a, 'cancel')
@@ -210,7 +211,7 @@ class UnitControlTests(TwoFamilyTestCase):
         self.action(self.list_item_a, 'add_to_basket')
         self.client.post(self.url_a('shopping_list'), {'action': 'buy_basket'})
         bought = self.controls()
-        self.assertEqual(set(bought), {'add_to_basket', 'remove_unit'})
+        self.assertEqual(set(bought), {'add_to_basket', 'add_unit', 'remove_unit'})
         self.assertIn('disabled', bought['remove_unit'])
 
     def test_disabled_controls_and_modal_are_accessible_and_localized(self):
@@ -223,13 +224,16 @@ class UnitControlTests(TwoFamilyTestCase):
             page = self.client.get(self.url_a('shopping_list'), HTTP_ACCEPT_LANGUAGE=language)
             html = page.content.decode()
             self.assertIn(escape(catalog['shopping_list.remove_unavailable']), html)
-            keys = dict(add_unit='add_unit', remove_unit='remove_unit', add_to_basket='add_one_to_basket', remove_from_basket='return_unit')
+            keys = dict(add_unit='add_unit', remove_unit='remove_unit', remove_from_basket='return_unit')
             for action, button in self.controls(language).items():
-                self.assertEqual(button['title'], catalog['shopping_list.' + keys[action]])
+                if action == 'add_to_basket':
+                    self.assertNotIn('title', button)
+                else:
+                    self.assertEqual(button['title'], catalog['shopping_list.' + keys[action]])
                 if 'disabled' in button:
                     self.assertIn('tabindex="0" role="button" aria-disabled="true"', html)
             self.assertIn(
-                f'aria-label="{escape(catalog["shopping_list.show_details"])}"', html,
+                f'title="{escape(catalog["shopping_list.row_tooltip.adjust_covered"])}"', html,
             )
             self.assertIn(
                 'aria-haspopup="dialog" aria-controls="itemDetailsModal"', html,
@@ -240,10 +244,8 @@ class UnitControlTests(TwoFamilyTestCase):
             self.assertIn('aria-labelledby="finalUnitModalLabel" aria-describedby="finalUnitModalDescription"', html)
             for key in ('title', 'description', 'dismiss', 'confirm'):
                 self.assertIn(escape(catalog['shopping_list.final_unit.' + key]), html)
-            for key in ('title', 'description_one', 'description_many', 'dismiss', 'confirm'):
-                self.assertIn(escape(catalog['shopping_list.extra_unit.' + key]), html)
             self.assertIn('id="confirm-final-unit"', html)
-            self.assertIn('id="confirm-extra-unit"', html)
+            self.assertNotIn('id="extraUnitModal"', html)
             self.assertIn('data-bs-dismiss="modal"', html)
 
     def test_plus_creates_one_ordinary_unit_for_each_source_owner(self):
@@ -274,6 +276,46 @@ class UnitControlTests(TwoFamilyTestCase):
                               'buyer_id', 'date_bought', 'shop_bought_id',
                               'cancelled_by_id', 'date_cancelled', 'restored_by_id'):
                     self.assertIsNone(getattr(new, field), field)
+
+    def test_plus_can_use_bought_unit_as_anchor(self):
+        self.list_item_a.date_bought = timezone.now()
+        self.list_item_a.save()
+        self.assertEqual(self.action(self.list_item_a, 'add_unit').status_code, 200)
+        added = ListItem.objects.filter(
+            family=self.family_a, product=self.product_a, date_bought__isnull=True,
+        ).get()
+        self.assertFalse(added.in_basket)
+        self.assertFalse(added.cancelled)
+
+    def test_quantity_dialogs_share_controls_and_keep_page_actions_separate(self):
+        from .templatetags.i18n_json import _load_catalog
+        from html import escape
+
+        self.client.force_login(self.admin_a)
+        self.client.post(self.url_a('add_to_shopping_list'), {
+            'selected-products': [self.product_a.pk],
+        })
+        for language in ('en', 'de', 'es'):
+            catalog = _load_catalog(language)
+            shopping = self.client.get(
+                self.url_a('shopping_list'), HTTP_ACCEPT_LANGUAGE=language,
+            ).content.decode()
+            products = self.client.get(
+                self.url_a('product_list'), HTTP_ACCEPT_LANGUAGE=language,
+            ).content.decode()
+            self.assertIn(escape(catalog['shopping_list.adjust_quantity']), shopping)
+            self.assertIn('fa-sliders-h', shopping)
+            for html in (shopping, products):
+                self.assertIn('class="quantity-controls"', html)
+                self.assertIn('data-basket-action="add_unit"', html)
+                self.assertIn('data-basket-action="remove_unit"', html)
+            self.assertIn('data-basket-action="remove_from_basket"', shopping)
+            self.assertNotIn('data-basket-action="remove_from_basket"', products)
+            self.assertIn(escape(catalog['shopping_list.create_variant']), products)
+            self.assertNotIn('name="variant_name"', shopping)
+            self.assertIn('product-name-text fw-bold', products)
+            self.assertIn(escape(catalog['tooltip.adjust_list_quantity']), products)
+            self.assertNotIn("Don't add it this time", products)
 
     def test_minus_removes_only_ordinary_units_and_last_ordinary_row(self):
         ordinary = self.unit()
@@ -357,10 +399,13 @@ class UnitControlTests(TwoFamilyTestCase):
         self.assertTrue(self.list_item_a.cancelled)
         self.assertFalse(self.list_item_a.in_basket)
 
-    def test_products_remove_control_is_localized_and_reflects_eligibility(self):
+    def test_products_dialog_remove_control_is_localized_and_reflects_eligibility(self):
         from html import escape
         from .templatetags.i18n_json import _load_catalog
 
+        self.client.post(self.url_a('add_to_shopping_list'), {
+            'selected-products': [self.product_a.pk],
+        })
         for language in ('en', 'de', 'es'):
             catalog = _load_catalog(language)
             html = self.client.get(
@@ -372,9 +417,22 @@ class UnitControlTests(TwoFamilyTestCase):
             self.assertIn('id="finalUnitModal"', html)
         self.action(self.list_item_a, 'add_to_basket')
         html = self.client.get(self.url_a('product_list')).content.decode()
-        control = html.split('class="product-remove-control', 1)[1].split('</span>', 1)[0]
+        control = html.split('quantity-remove-control', 1)[1].split('</span>', 1)[0]
         self.assertIn('disabled', control)
         self.assertIn('No outstanding unit is available to remove.', control)
+
+    def test_quantity_dialog_hides_remove_without_permission(self):
+        membership = self.family_a.memberships.get(user=self.member_a)
+        membership.can_remove_list = False
+        membership.save()
+        self.client.post(self.url_a('add_to_shopping_list'), {
+            'selected-products': [self.product_a.pk],
+        })
+        products = self.client.get(self.url_a('product_list')).content.decode()
+        shopping = self.client.get(self.url_a('shopping_list')).content.decode()
+        self.assertNotIn('class="unit-control quantity-remove-control', products)
+        self.assertNotIn('class="unit-control quantity-remove-control', shopping)
+        self.assertIn('data-basket-action="add_unit"', products)
 
     def test_minus_counts_unbasketed_units_hidden_by_filters(self):
         from .models import Shop
@@ -435,7 +493,7 @@ class UnitControlTests(TwoFamilyTestCase):
         self.action(self.list_item_a, 'add_to_basket')
         self.client.post(self.url_a('shopping_list'), {'action': 'buy_basket'})
         before = list(ListItem.objects.order_by('pk').values())
-        for action in actions:
+        for action in ('remove_unit', 'cancel_final_unit', 'remove_from_basket'):
             self.assertEqual(self.action(self.list_item_a, action).status_code, 409)
         self.assertEqual(list(ListItem.objects.order_by('pk').values()), before)
         self.client.force_login(self.admin_a)
@@ -788,7 +846,7 @@ class ConsolidatedProductDisplayTests(TwoFamilyTestCase):
         self.client.post(self.url_a('shopping_list'), {
             'action': 'add_to_basket', 'item_id': controls['add_to_basket']['data-item-id'],
         })
-        self.assertNotIn('disabled', UnitControlTests.controls(self)['add_to_basket'])
+        self.assertIn('disabled', UnitControlTests.controls(self)['add_to_basket'])
         self.client.post(self.url_a('shopping_list'), {
             'action': 'remove_from_basket', 'item_id': self.own.pk,
         })
@@ -858,10 +916,10 @@ class ProductRowPresentationTests(TwoFamilyTestCase):
         self.assertIn('aria-label="Add one to basket"', summary)
         self.assertIn('basket-action-arrow', summary)
         self.assertIn('basket-action-basket', summary)
-        self.assertRegex(summary, r'<span class="basket-status-slot">\s*</span>')
+        self.assertIn('fa-sliders-h', summary)
         self.assertNotIn('Put 1 in my basket', summary)
         self.assertIn('data-item-details aria-haspopup="dialog"', row)
-        self.assertLess(row.index('data-item-details'), row.index('product-name-style'))
+        self.assertGreater(row.index('data-item-details'), row.index('product-name-style'))
         self.assertNotIn('unit-total-quantity">1</span>', summary)
         self.assertIn('data-basket-action="add_unit"', row.split('<template class="item-details-template">', 1)[1])
 
@@ -1083,13 +1141,13 @@ class ProductRowPresentationTests(TwoFamilyTestCase):
         _response, bought_row = self.rendered_row()
         self.assertIn('basket-primary--complete', bought_row)
         self.assertIn('aria-label="All required units have been bought."', bought_row)
-        self.assertIn('title="All required units have been bought."', bought_row)
-        self.assertIn('role="img" tabindex="0"', bought_row)
+        self.assertIn('title="Purchase complete. Add another to list?"', bought_row)
         self.assertNotIn('to buy', bought_row)
         self.assertIn('basket-primary', bought_row)
+        self.assertIn('disabled', UnitControlTests.controls(self)['add_to_basket'])
 
-        self.client.post(self.url_a('add_to_shopping_list'), {
-            'selected-products': [self.product_a.pk],
+        self.client.post(self.url_a('shopping_list'), {
+            'item_id': self.list_item_a.pk, 'action': 'add_unit',
         })
 
         response, active_row = self.rendered_row()
@@ -1097,6 +1155,7 @@ class ProductRowPresentationTests(TwoFamilyTestCase):
         self.assertEqual(response.context['shopping_list'][0].unit_count, 5)
         self.assertIn('basket-primary--partial', active_row)
         self.assertIn('aria-label="Add one to basket"', active_row)
+        self.assertNotIn('disabled', UnitControlTests.controls(self)['add_to_basket'])
 
 
 class UnitWebSocketTests(TwoFamilyFixtureMixin, TransactionTestCase):
@@ -1257,6 +1316,91 @@ class ExtraBasketUnitTests(TwoFamilyTestCase):
         self.action(self.list_item_a, 'add_to_basket')
         self.client.post(self.url, {'action': 'buy_basket'})
         self.assertEqual(counts(), (4, 0, 0, 4))
+
+    def test_row_tooltips_follow_live_progress_in_all_languages(self):
+        from .templatetags.i18n_json import _load_catalog
+
+        class RowButtons(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.buttons = {}
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == 'button' and attrs.get('data-basket-action') == 'add_to_basket':
+                    self.buttons['disabled'] = 'disabled' in attrs
+                    if not self.buttons['disabled']:
+                        self.buttons['basket'] = attrs['title']
+                if tag == 'span' and 'basket-status-tooltip' in attrs.get('class', ''):
+                    self.buttons['basket'] = attrs['title']
+                    self.buttons['wrapper'] = (
+                        attrs.get('tabindex'), attrs.get('role'),
+                        attrs.get('aria-disabled'), attrs.get('aria-label'),
+                    )
+                if tag == 'button' and 'data-item-details' in attrs:
+                    self.buttons['adjust'] = attrs['title']
+
+        add_test_units(self.list_item_a, 2)
+
+        def check(basket_key, adjust_key, count, english):
+            for language in ('en', 'de', 'es'):
+                catalog = _load_catalog(language)
+                expected = {
+                    'basket': (
+                        catalog['shopping_list.row_tooltip.' + basket_key].format(count=count)
+                        if basket_key else None
+                    ),
+                    'adjust': catalog['shopping_list.row_tooltip.' + adjust_key],
+                    'disabled': count == 0,
+                }
+                if count == 0:
+                    expected['wrapper'] = ('0', 'button', 'true', expected['basket'])
+                if language == 'en':
+                    self.assertEqual(expected, english)
+                page = self.client.get(self.url, HTTP_ACCEPT_LANGUAGE=language)
+                rows = self.client.get(
+                    self.url, {'rows_only': '1'}, HTTP_ACCEPT_LANGUAGE=language,
+                ).json()['rows_html']
+                self.assertIn(rows, page.content.decode())
+                parser = RowButtons()
+                parser.feed(rows.split('<template class="item-details-template">', 1)[0])
+                self.assertEqual(parser.buttons, expected)
+
+        check('basket_many', 'adjust_outstanding', 3, {
+            'basket': '3 items outstanding; add 1 to basket.',
+            'adjust': 'Adjust quantity on list',
+            'disabled': False,
+        })
+        self.action(self.list_item_a, 'add_to_basket')
+        self.action(self.list_item_a, 'add_to_basket')
+        check('basket_one', 'adjust_outstanding', 1, {
+            'basket': '1 item outstanding; add 1 to basket.',
+            'adjust': 'Adjust quantity on list',
+            'disabled': False,
+        })
+        self.action(self.list_item_a, 'add_to_basket')
+        check('basket_covered', 'adjust_covered', 0, {
+            'basket': 'All items collected',
+            'adjust': 'All bought or in a basket. Add another to list?',
+            'disabled': True,
+            'wrapper': ('0', 'button', 'true', 'All items collected'),
+        })
+        response = self.action(self.list_item_a, 'add_to_basket')
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(response.json()['extra_confirmation_required'])
+        self.client.post(self.url, {'action': 'buy_basket'})
+        check('basket_bought', 'adjust_bought', 0, {
+            'basket': 'All done',
+            'adjust': 'Purchase complete. Add another to list?',
+            'disabled': True,
+            'wrapper': ('0', 'button', 'true', 'All done'),
+        })
+        self.action(self.list_item_a, 'add_unit')
+        check('basket_one', 'adjust_outstanding', 1, {
+            'basket': '1 item outstanding; add 1 to basket.',
+            'adjust': 'Adjust quantity on list',
+            'disabled': False,
+        })
 
     def test_details_progress_counts_include_units_hidden_by_shop_filter(self):
         from .models import Shop
