@@ -1,0 +1,96 @@
+# Registration and catalogue form feedback
+
+## Preconditions
+
+- Use the confirmed development database, never production.
+- Sign in as a family admin for Shop editing and Shop creation. Keep the
+  existing Category permissions unchanged.
+- Have an existing shop and category, plus a second name to duplicate.
+- Use a narrow phone viewport and repeat the modal checks at desktop width.
+- Actual translations are deferred. New text uses English catalog entries
+  and the existing fallback; German and Spanish may show English.
+
+## Registration
+
+The automated `RegistrationEmailFailureTests` mock email delivery to fail:
+they never contact STRATO. For an interactive check, start a separate local
+development server with the same mock:
+
+```python
+# Run through manage.py shell with confirmed development settings.
+from smtplib import SMTPException
+from unittest.mock import patch
+from django.core.management import call_command
+
+with patch(
+    "shopping_list.registration_views.send_registration_verification_email",
+    side_effect=SMTPException("Simulated email delivery failure"),
+):
+    call_command("runserver", "127.0.0.1:8001", use_reloader=False)
+```
+
+1. Submit valid details on both family and solo registration.
+2. One plain-language error appears above the form. Names and email remain
+   filled in. No SMTP diagnostic appears on the page; the server logs it.
+3. Open the registration URL afresh from the address bar (a GET request):
+   the queued message is not repeated. Do not refresh/resubmit the failed
+   POST, which would legitimately trigger another send attempt and error.
+4. Stop the mocked server. With a development-only console/locmem email
+   backend, retry the same details: the normal check-email redirect works.
+   Do not use real SMTP for this check.
+
+## Shops and Categories
+
+Repeat these checks for both entities:
+
+1. Open Add. Shops still defaults to Supermarket; no errors appear initially.
+2. Submit an existing name (also try different letter case), with distinctive
+   notes. The same modal reopens, with the name, notes and shop type retained.
+   One duplicate error appears beside the name. The existing list remains.
+3. Submit an empty name or a name longer than 50 characters. If browser
+   validation prevents submission, remove `required`/`maxlength` in developer
+   tools for this check only. The actual field error appears, not duplicate
+   wording, and the notes remain.
+4. On Shop Add, submit an invalid shop-type value using developer tools.
+   The type error appears beside the selector, with other values retained.
+5. Correct the data and save. The modal is closed on the returned list and
+   exactly one new entry appears.
+6. Edit an existing entry. Repeat duplicate-name and empty/too-long-name
+   failures. Errors and submitted values remain; the stored entry is unchanged.
+7. Correct the edit and save. The list shows the saved change.
+8. For notes, include `<and>` to check that retained text is not interpreted
+   as markup. Confirm Cancel and modal dismissal remain usable.
+
+Automated coverage additionally injects form-wide validation errors on add
+and edit to verify that they appear before the fields.
+
+## Add shop dismissal
+
+1. Note the number of shops. Open Add shop, enter an unused name and notes,
+   and change the type away from Supermarket. Click the footer Cancel.
+2. Reopen Add shop. Name and notes are empty, Supermarket is selected and
+   there are no errors. No shop was added.
+3. Repeat with the top-right X instead of Cancel.
+4. Submit a duplicate name with notes and a changed type. The modal reopens
+   with those entries and the duplicate error intact.
+5. Click Cancel and reopen: the clean defaults return and the error is gone.
+   The number of shops is unchanged.
+6. Repeat the duplicate-error dismissal using X.
+7. After reopening a clean dialog, submit a unique name. It saves normally.
+   Also check that an invalid submission can still be corrected and saved
+   without first dismissing the modal.
+
+Repeat at phone and desktop widths. Dismissal resets from a separate unbound
+form, rather than resetting to the values Django received in an invalid POST.
+
+## Add category dismissal
+
+Repeat the Add shop dismissal checks on Add category, using a category name
+and notes. Both fields should be empty after Cancel or X, including after a
+duplicate-name error; no category is created by dismissal. Correcting an
+invalid submission without dismissal and submitting a fresh form after
+dismissal must both save normally.
+
+Shop and Category use the same dismissal controller, with separate unbound
+forms defining their own defaults and validation. Repeat Add shop's checks
+when changing this controller; its Supermarket default must remain intact.

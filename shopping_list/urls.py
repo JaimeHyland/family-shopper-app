@@ -1,4 +1,4 @@
-from . import family_login_views, invitation_views, views
+from . import catalogue_views, family_login_views, invitation_views, views
 from .seed_views import SeedListView
 from django.urls import path
 
@@ -18,13 +18,13 @@ urlpatterns = [
     path('products/<slug:slug>/delete/', views.ProductDeleteView.as_view(), name='product_delete'), # noqa
     path('add-product/', views.AddProductView.as_view(), name='add_product'),
     path('shops/', views.ShopListView.as_view(), name='shop_list'),
-    path('shops/<slug:slug>/', views.ShopView.as_view(), name='shop_detail'),
+    path('shops/<slug:slug>/', catalogue_views.ShopView.as_view(), name='shop_detail'), # noqa
     path('shops/<slug:slug>/delete/', views.ShopDeleteView.as_view(), name='shop_delete'), # noqa
-    path('add-shop/', views.AddShopView.as_view(), name='add_shop'),
+    path('add-shop/', catalogue_views.AddShopView.as_view(), name='add_shop'),
     path('categories/', views.CategoryListView.as_view(), name='category_list'), # noqa
-    path('categories/<slug:slug>/', views.CategoryView.as_view(), name='category_detail'), # noqa
+    path('categories/<slug:slug>/', catalogue_views.CategoryView.as_view(), name='category_detail'), # noqa
     path('categories/<slug:slug>/delete/', views.CategoryDeleteView.as_view(), name='category_delete'), # noqa
-    path('add-category/', views.AddCategoryView.as_view(), name='add_category'), # noqa
+    path('add-category/', catalogue_views.AddCategoryView.as_view(), name='add_category'), # noqa
     path('members/', views.FamilyMembersView.as_view(), name='family_members'), # noqa
     path('members/invite/', invitation_views.InviteMemberView.as_view(), name='invite_member'), # noqa
 ]

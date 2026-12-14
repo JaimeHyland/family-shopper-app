@@ -1,0 +1,93 @@
+{
+  "locations": [
+    {
+      "city": "Berlin",
+      "categories": {
+        "Supermarket": {
+          "ALDI Nord": [
+            {
+              "shop_name": "ALDI Nord – Hauptstraße",
+              "address": "Hauptstraße 119, 13158 Berlin"
+            }
+          ],
+          "Denns BioMarkt": [
+            {
+              "shop_name": "Denns BioMarkt – Wollankstraße",
+              "address": "Wollankstraße 101, 13187 Berlin"
+            }
+          ],
+          "EDEKA": [
+            {
+              "shop_name": "EDEKA Meichsner – Wilhelmsruh",
+              "address": "Hauptstraße 23–27 / Edelweißstraße, 13158 Berlin"
+            }
+          ],
+          "Lidl": [
+            {
+              "shop_name": "Lidl – Grabbeallee",
+              "address": "Grabbeallee 27/29, 13156 Berlin"
+            },
+            {
+              "shop_name": "Lidl – Provinzstraße",
+              "address": "Provinzstraße 30, 13409 Berlin"
+            }
+          ],
+          "Netto (Scotty)": [
+            {
+              "shop_name": "Netto – Straße vor Schönholz",
+              "address": "Straße vor Schönholz 5, 13158 Berlin"
+            }
+          ],
+          "Netto Marken-Discount": [
+            {
+              "shop_name": "Netto Marken-Discount – Provinzstraße",
+              "address": "Provinzstraße 77, 13158 Berlin"
+            },
+            {
+              "shop_name": "Netto Marken-Discount – Hermann-Hesse-Straße",
+              "address": "Hermann-Hesse-Straße 19, 13156 Berlin"
+            },
+            {
+              "shop_name": "Netto Marken-Discount – Hauptstraße",
+              "address": "Hauptstraße 103, 13158 Berlin"
+            }
+          ],
+          "NORMA": [
+            {
+              "shop_name": "NORMA – Kopenhagener Straße",
+              "address": "Kopenhagener Straße 77, 13158 Berlin"
+            }
+          ],
+          "PENNY": [
+            {
+              "shop_name": "PENNY Am Kreuzgraben",
+              "address": "Friedrich-Engels-Straße 92–96, 13156 Berlin"
+            }
+          ],
+          "REWE": [
+            {
+              "shop_name": "REWE – Hermann-Hesse-Straße",
+              "address": "Hermann-Hesse-Straße 14, 13156 Berlin"
+            },
+            {
+              "shop_name": "REWE – Kastanienallee",
+              "address": "Kastanienallee 38, 13158 Berlin"
+            },
+            {
+              "shop_name": "REWE – Emmentaler Straße",
+              "address": "Emmentaler Straße 122–130, 13409 Berlin"
+            }
+          ]
+        },
+        "DIY/Hardware store": {
+          "HFM Nordholz": [
+            {
+              "shop_name": "HFM Nordholz – Berlin-Pankow",
+              "address": "Straße vor Schönholz 10–13, 13158 Berlin"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

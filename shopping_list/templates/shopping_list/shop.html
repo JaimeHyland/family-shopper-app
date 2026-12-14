@@ -1,28 +1,35 @@
 {% extends "base.html" %}
+{% load i18n_json %}
 
 {% block content %}
 
-<div class="shop detail">
-    <form method="post" action="" class="w-100">
+<div class="container py-3 catalogue-detail-page">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <h1 class="h3 mb-3">{{ shop.shop_name }}</h1>
+      {% if request.family_membership.is_family_admin %}
+      <form method="post" action="" id="shop-detail-form" class="catalogue-form catalogue-detail-form">
         {% csrf_token %}
-        <div class="form-group">
-            <label for="shop_name">Shop:</label>
-            <p class="mx-3">{{ form.shop_name }}</p>
-        </div>
-        <div class="form-group">
-            <label for="type_of_shop">Type of shop:</label>
-            <p class="mx-3">{{ form.type_of_shop }}</p>
-        </div>
-        <div class="form-group">
-            <label for="notes">Notes:</label>
-            <p class="mx-3">{{ form.notes }}</p>
-        </div> 
-        <button type="submit" class="btn btn-primary">Save Changes</button>
-        <a href="{% url 'shop_list' family_slug=request.family.slug %}" class="btn btn-secondary">Cancel</a>
-    </form>
-    <form method="get" action="{% url 'shop_delete' family_slug=request.family.slug slug=shop.slug %}" class="w-100 mt-2">
-        <button type="submit" class="btn btn-danger">Delete</button>
-    </form>
+        {% if form.non_field_errors %}<div class="text-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% include "shopping_list/_catalogue_form_field.html" with field=form.shop_name %}
+        {% include "shopping_list/_catalogue_form_field.html" with field=form.type_of_shop %}
+        {% include "shopping_list/_catalogue_form_field.html" with field=form.notes %}
+      </form>
+      <div class="catalogue-form-actions">
+        <button type="submit" form="shop-detail-form" class="btn btn-primary">{% t 'product_detail.save' %}</button>
+        <a href="{% url 'shop_list' family_slug=request.family.slug %}" class="btn btn-secondary">{% t 'product_detail.cancel' %}</a>
+        <form method="get" action="{% url 'shop_delete' family_slug=request.family.slug slug=shop.slug %}">
+          <button type="submit" class="btn btn-danger">{% t 'product_detail.delete' %}</button>
+        </form>
+      </div>
+      {% else %}
+      <dl>
+        <dt>{{ form.type_of_shop.label }}</dt><dd>{{ shop.get_type_of_shop_display }}</dd>
+        <dt>{% t 'product_detail.notes' %}</dt><dd>{{ shop.notes }}</dd>
+      </dl>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 {% endblock %}

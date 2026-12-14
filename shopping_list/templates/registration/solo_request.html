@@ -11,6 +11,7 @@
 <div class="container">
     <h1>Register your own account</h1>
     <p>Enter your name and your email address. We'll email you a link to finish setting up your account. Your shopping list will belong to you alone.</p> {# noqa #}
+    {% include "_messages.html" %}
     <form method="post" action="{% url 'solo_registration_request' %}">
         {% csrf_token %}
         {{ form.non_field_errors }}

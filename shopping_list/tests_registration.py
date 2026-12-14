@@ -1,12 +1,15 @@
 """Tests for public Family-admin self-registration (request -> email -> completion)."""
 import re
 from datetime import timedelta
+from smtplib import SMTPException
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from allauth.account.models import EmailAddress
 
@@ -22,6 +25,7 @@ from .registration import (
     hash_token,
     request_family_admin_registration,
 )
+from .templatetags.i18n_json import t
 
 
 class LoginTemplateTests(TestCase):
@@ -352,6 +356,75 @@ class RegistrationRequestViewTests(TestCase):
             ).count(),
             1,
         )
+
+
+class RegistrationEmailFailureTests(TestCase):
+    def test_failure_is_visible_once_retains_values_and_allows_retry(self):
+        for kind, data in (
+            ("family", {
+                "admin_name": "Family Applicant",
+                "family_name": "Submitted Family",
+                "email": "family.failure@example.com",
+            }),
+            ("solo", {
+                "name": "Solo Applicant",
+                "email": "solo.failure@example.com",
+            }),
+        ):
+            with self.subTest(kind=kind):
+                url = reverse(f"{kind}_registration_request")
+                with patch(
+                    "shopping_list.registration_views."
+                    "send_registration_verification_email",
+                    side_effect=SMTPException("Simulated SMTP diagnostic"),
+                ) as send_email, self.assertLogs(
+                    "shopping_list.registration_views", level="ERROR",
+                ) as logs:
+                    response = self.client.post(url, data)
+
+                send_email.assert_called_once()
+                self.assertContains(
+                    response,
+                    escape(t("registration.verification_email_failed")),
+                    count=1, status_code=200,
+                )
+                self.assertContains(response, 'class="alert alert-danger"')
+                self.assertContains(response, 'role="alert"')
+                self.assertNotContains(response, "Simulated SMTP diagnostic")
+                self.assertIn("Simulated SMTP diagnostic", logs.output[0])
+                for field, value in data.items():
+                    self.assertEqual(
+                        response.context["form"][field].value(), value,
+                    )
+                    self.assertContains(response, f'value="{value}"')
+                pending = PendingFamilyAdminRegistration.objects.get(
+                    email=data["email"],
+                )
+                self.assertIsNotNone(pending.consumed_at)
+                self.assertEqual(User.objects.count(), 0)
+                self.assertEqual(Family.objects.count(), 0)
+
+                next_page = self.client.get(url)
+                self.assertNotContains(
+                    next_page,
+                    escape(t("registration.verification_email_failed")),
+                )
+                with patch(
+                    "shopping_list.registration_views."
+                    "send_registration_verification_email",
+                ) as retry_email:
+                    retried = self.client.post(url, data)
+                retry_email.assert_called_once()
+                self.assertRedirects(
+                    retried,
+                    reverse("registration_check_email") + f"?mode={kind}",
+                )
+                self.assertEqual(
+                    PendingFamilyAdminRegistration.objects.filter(
+                        email=data["email"], consumed_at__isnull=True,
+                    ).count(),
+                    1,
+                )
 
 
 class RegistrationStartViewTests(TestCase):

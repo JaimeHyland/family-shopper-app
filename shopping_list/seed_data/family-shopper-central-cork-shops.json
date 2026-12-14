@@ -1,0 +1,157 @@
+{
+  "locations": [
+    {
+      "city": "Cork",
+      "categories": {
+        "Supermarket": {
+          "ALDI": [
+            {
+              "shop_name": "ALDI – The Elysian",
+              "address": "The Elysian, Eglinton Street, Cork, T12 KTD1"
+            },
+            {
+              "shop_name": "ALDI – Ballyphehane",
+              "address": "Tory Top Road, Ballyphehane, Cork, T12 F650"
+            }
+          ],
+          "Asian Foods Cork": [
+            {
+              "shop_name": "Asian Foods Cork – North Main Street",
+              "address": "35–37 North Main Street, Cork"
+            }
+          ],
+          "Cork Oriental Supermarket": [
+            {
+              "shop_name": "Cork Oriental Supermarket",
+              "address": "13 Dalton’s Avenue, Cork, T12 K499"
+            }
+          ],
+          "Dunnes Stores": [
+            {
+              "shop_name": "Dunnes Stores – Merchants Quay",
+              "address": "Merchants Quay Shopping Centre, 1–5 St Patrick’s Street, Cork, T12 X7X2"
+            },
+            {
+              "shop_name": "Dunnes Stores – Patrick Street",
+              "address": "105–107 St Patrick’s Street, Cork, T12 P718"
+            },
+            {
+              "shop_name": "Dunnes Stores – Blackpool",
+              "address": "Blackpool Shopping Centre, Commons Road, Cork, T23 XEP2"
+            }
+          ],
+          "J. J. O’Driscoll Superstore": [
+            {
+              "shop_name": "J. J. O’Driscoll Superstore",
+              "address": "Ballinlough Road, Ballintemple, Cork, T12 X789"
+            }
+          ],
+          "Korean Asian Supermarket": [
+            {
+              "shop_name": "Korean Asian Supermarket",
+              "address": "Paul Street, Cork"
+            }
+          ],
+          "Lidl": [
+            {
+              "shop_name": "Lidl – Merchants Quay",
+              "address": "Merchants Quay Shopping Centre, Cork, T12 DXT3"
+            },
+            {
+              "shop_name": "Lidl – Cornmarket Centre",
+              "address": "Unit 5, The Cornmarket Centre, Cornmarket Street, Cork, T12 K2XT"
+            }
+          ],
+          "Link Brazil": [
+            {
+              "shop_name": "Link Brazil – Coburg Street",
+              "address": "19 Coburg Street, Cork, T23 Y599"
+            }
+          ],
+          "Polonez": [
+            {
+              "shop_name": "Polonez – Leitrim Street",
+              "address": "Units 1–4, Rockville Court, 16–17 Leitrim Street, Cork, T23 ND00"
+            }
+          ],
+          "Sultan’s Halal Supermarket": [
+            {
+              "shop_name": "Sultan’s Halal Supermarket",
+              "address": "6 Coburg Street, Cork, T23 TP30"
+            }
+          ],
+          "Tesco": [
+            {
+              "shop_name": "Tesco Superstore – Paul Street",
+              "address": "Paul Street Shopping Centre, Lavitt’s Quay, Cork, T12 VNP3"
+            },
+            {
+              "shop_name": "Tesco Express – Counting House",
+              "address": "Brewery Quarter, South Main Street, Cork, T12 K52F"
+            },
+            {
+              "shop_name": "Tesco Express – St Finbarrs",
+              "address": "Douglas Road, Cork, T12 W1H5"
+            }
+          ]
+        },
+        "DIY/Hardware store": {
+          "A. R. Brownlow": [
+            {
+              "shop_name": "A. R. Brownlow",
+              "address": "South City Link Road, Cork, T12 H012"
+            }
+          ],
+          "Bell, Scott & Company": [
+            {
+              "shop_name": "Bell, Scott & Company",
+              "address": "Ship House, Ship Street, off Penrose Quay, Cork, T23 F516"
+            }
+          ],
+          "Hickeys": [
+            {
+              "shop_name": "Hickeys of Maylor Street",
+              "address": "12 Maylor Street, Cork, T12 VF83"
+            }
+          ],
+          "McMahons": [
+            {
+              "shop_name": "McMahons Builders Providers – Cork",
+              "address": "Water Street, Cork, T23 WK25"
+            }
+          ],
+          "McQuillan Tools": [
+            {
+              "shop_name": "McQuillan Tools – Cork",
+              "address": "85 Oliver Plunkett Street, Cork, T12 E510"
+            }
+          ],
+          "Pat McDonnell Paints": [
+            {
+              "shop_name": "Pat McDonnell Paints – Centre Park Road",
+              "address": "Centrepoint, Centre Park Road, Cork, T12 EA47"
+            }
+          ],
+          "Scotts for Tools": [
+            {
+              "shop_name": "Scotts for Tools",
+              "address": "30 North Main Street, Cork, T12 FN20"
+            }
+          ],
+          "T&A Building Supplies": [
+            {
+              "shop_name": "T&A Building Supplies – Blackpool",
+              "address": "66 Watercourse Road, Blackpool, Cork"
+            }
+          ],
+          "Woodie’s": [
+            {
+              "shop_name": "Woodie’s – Turners Cross",
+              "address": "Kinsale Road, Turners Cross, Cork, T12 X8HT"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

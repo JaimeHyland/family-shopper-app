@@ -76,6 +76,8 @@
   "shopping_list.create_variant": "Create a variant",
   "tooltip.product_details": "View or edit this product's details.",
   "tooltip.product_details_for": "View details for {name}",
+  "tooltip.shop_details_for": "View details for shop {name}",
+  "tooltip.category_details_for": "View details for category {name}",
   "tooltip.open_add_category": "Open the form for a new category.",
   "tooltip.save_new_category": "Add this category.",
   "tooltip.open_add_shop": "Open the form for a new shop.",
@@ -148,5 +150,17 @@
   "shopping_list.final_unit.title": "Remove one from the list?",
   "shopping_list.final_unit.description": "This is the last outstanding unit of this product. Remove it and reduce the required quantity by one?",
   "shopping_list.final_unit.dismiss": "Keep item",
-  "shopping_list.final_unit.confirm": "Remove one"
+  "shopping_list.final_unit.confirm": "Remove one",
+  "registration.verification_email_failed": "We couldn't send the verification email just now. Please try again.",
+  "catalogue_form.shop_name": "Shop name",
+  "catalogue_form.shop_type": "Type of shop",
+  "catalogue_form.category_name": "Category name",
+  "catalogue_form.add_shop": "Add shop",
+  "catalogue_form.add_product": "Add product",
+  "catalogue_form.new_product": "Add a new product",
+  "catalogue_form.new_shop": "Add a new shop",
+  "catalogue_form.add_category": "Add category",
+  "catalogue_form.new_category": "Add a new category",
+  "catalogue_form.duplicate_shop": "A current shop with this name already exists for this family.",
+  "catalogue_form.duplicate_category": "A current category with this name already exists for this family."
 }

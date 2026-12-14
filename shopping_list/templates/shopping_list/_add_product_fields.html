@@ -1,0 +1,8 @@
+{% csrf_token %}
+{% if form.non_field_errors %}<div class="text-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+{% include "shopping_list/_catalogue_form_field.html" with field=form.product_name %}
+{% include "shopping_list/_catalogue_form_field.html" with field=form.category %}
+{% include "shopping_list/_catalogue_form_field.html" with field=form.default_shop %}
+{% include "shopping_list/_catalogue_form_field.html" with field=form.default_unit %}
+{% include "shopping_list/_catalogue_form_field.html" with field=form.default_quantity %}
+{% include "shopping_list/_catalogue_form_field.html" with field=form.notes %}

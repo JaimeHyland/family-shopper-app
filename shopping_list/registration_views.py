@@ -19,6 +19,7 @@ from django.views import View
 from .emails import send_registration_verification_email
 from .models import FamilyMembership
 from .navigation import FAMILY_NAVIGATION_DESTINATIONS
+from .templatetags.i18n_json import t
 from .registration import (
     AmbiguousEmailOwnershipError,
     InvalidRegistrationTokenError,
@@ -162,8 +163,7 @@ class _RegistrationRequestView(AuthenticatedRedirectMixin, View):
                     )
                     messages.error(
                         request,
-                        "We couldn't send the verification email just now. "
-                        "Please try again.",
+                        t("registration.verification_email_failed"),
                     )
                     return render(request, self.template_name, {
                         "form": form,

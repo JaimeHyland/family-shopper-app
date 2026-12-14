@@ -2,7 +2,6 @@ from django import forms
 from .models import Product, Shop, Category, FamilyMembership
 from .templatetags.i18n_json import t
 from django.core.exceptions import ValidationError
-from django_summernote.widgets import SummernoteWidget
 
 
 class ProductForm(forms.ModelForm):
@@ -17,7 +16,7 @@ class ProductForm(forms.ModelForm):
             'notes',
         ]
         widgets = {
-            'notes': SummernoteWidget(),
+            'notes': forms.Textarea(attrs={'class': 'form-control'}),
         }
 
     def __init__(self, *args, family=None, **kwargs):
@@ -26,6 +25,21 @@ class ProductForm(forms.ModelForm):
         self.family = family or getattr(self.instance, "family", None)
         if self.family:
             self.instance.family = self.family
+
+        for name, label in (
+            ("product_name", "product_detail.product"),
+            ("category", "product_detail.category"),
+            ("default_quantity", "product_detail.default_quantity"),
+            ("default_unit", "product_detail.default_unit"),
+            ("default_shop", "product_detail.default_shop"),
+            ("notes", "product_detail.notes"),
+        ):
+            field = self.fields[name]
+            field.label = t(label)
+            field.widget.attrs["class"] = (
+                "form-select" if isinstance(field.widget, forms.Select)
+                else "form-control"
+            )
 
         # A category is required for ordinary product creation/editing.
         self.fields["category"].required = True
@@ -71,7 +85,7 @@ class ShopForm(forms.ModelForm):
         model = Shop
         fields = ['shop_name', 'type_of_shop', 'notes',]
         widgets = {
-            'notes': SummernoteWidget(),
+            'notes': forms.Textarea(attrs={'class': 'form-control'}),
         }
 
     def __init__(self, *args, family=None, **kwargs):
@@ -79,6 +93,11 @@ class ShopForm(forms.ModelForm):
         self.family = family or getattr(self.instance, "family", None)
         if self.family:
             self.instance.family = self.family
+        self.fields["shop_name"].label = t("catalogue_form.shop_name")
+        self.fields["type_of_shop"].label = t("catalogue_form.shop_type")
+        self.fields["notes"].label = t("product_detail.notes")
+        self.fields["shop_name"].widget.attrs["class"] = "form-control"
+        self.fields["type_of_shop"].widget.attrs["class"] = "form-select"
 
     def clean_shop_name(self):
         shop_name = self.cleaned_data.get("shop_name")
@@ -95,8 +114,8 @@ class ShopForm(forms.ModelForm):
 
             if matching_shops.exists():
                 raise ValidationError(
-                    "A current shop with this name already exists "
-                    "for this family."
+                    t("catalogue_form.duplicate_shop"),
+                    code="duplicate",
                 )
 
         return shop_name
@@ -107,7 +126,7 @@ class CategoryForm(forms.ModelForm):
         model = Category
         fields = ['category_name', 'notes',]
         widgets = {
-            'notes': SummernoteWidget(),
+            'notes': forms.Textarea(attrs={'class': 'form-control'}),
         }
 
     def __init__(self, *args, family=None, **kwargs):
@@ -115,6 +134,9 @@ class CategoryForm(forms.ModelForm):
         self.family = family or getattr(self.instance, "family", None)
         if self.family:
             self.instance.family = self.family
+        self.fields["category_name"].label = t("catalogue_form.category_name")
+        self.fields["notes"].label = t("product_detail.notes")
+        self.fields["category_name"].widget.attrs["class"] = "form-control"
 
     def clean_category_name(self):
         category_name = self.cleaned_data.get("category_name")
@@ -133,8 +155,8 @@ class CategoryForm(forms.ModelForm):
 
             if matching_categories.exists():
                 raise ValidationError(
-                    "A current category with this name already exists "
-                    "for this family."
+                    t("catalogue_form.duplicate_category"),
+                    code="duplicate",
                 )
 
         return category_name

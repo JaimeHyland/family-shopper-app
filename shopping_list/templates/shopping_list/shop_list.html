@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n_json %}
+{% load static i18n_json %}
 
 {% block content %}
 
@@ -9,20 +9,19 @@
       <div class="row">
 
         <div class="col-12">
-          <button type="button" class="btn btn-primary w-100 icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_shop' %}" data-bs-toggle="modal" data-bs-target="#addShopModal">Add a new shop</button>
+          <button type="button" class="btn btn-primary w-100 icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_shop' %}" data-bs-toggle="modal" data-bs-target="#addShopModal">{% t 'catalogue_form.new_shop' %}</button>
         </div>
-        <h3 class="mx-3">Shops</h3>
+        <h3 class="mx-3">{% t 'nav.shops' %}</h3>
       </div>
       <div class="row">
         <ul class="list-group list-group-flush mx-lg-3">
           {% for shop in shop_list %}
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center">
-              <span>
-                <a class="link-success link-opacity-30-hover link-underline-opacity-10 mx-3"
-                  href="{% url 'shop_detail' family_slug=request.family.slug slug=shop.slug %}">{{ shop.shop_name }}</a>
-              </span>
-            </div>
+          <li class="list-group-item d-flex align-items-center p-0">
+            <a href="{% url 'shop_detail' family_slug=request.family.slug slug=shop.slug %}" class="product-info-link px-3 py-2 icon-tooltip" aria-label="{% t 'tooltip.shop_details_for' name=shop.shop_name %}" title="{% t 'tooltip.shop_details_for' name=shop.shop_name %}">
+              <i class="fas fa-info-circle" aria-hidden="true"></i>
+            </a>
+            <a class="link-success flex-grow-1 px-3 py-2"
+              href="{% url 'shop_detail' family_slug=request.family.slug slug=shop.slug %}">{{ shop.shop_name }}</a>
           </li>
           {% endfor %}
         </ul>
@@ -32,41 +31,30 @@
 </div>
 <!-- Modal to allow user to add shop to the shop list -->
 
-<div class="modal fade" id="addShopModal" tabindex="-1" aria-labelledby="addShopModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
+<div class="modal fade" id="addShopModal" tabindex="-1" aria-labelledby="addShopModalLabel" aria-hidden="true" data-reset-form="add-shop-form" data-reset-template="add-shop-defaults">
+  <div class="modal-dialog modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="addShopModalLabel">Add a new shop</h5>
+        <h5 class="modal-title" id="addShopModalLabel">{% t 'catalogue_form.new_shop' %}</h5>
         <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body">
-        <form id="add-shop-form" method="post" action="{% url 'add_shop' family_slug=request.family.slug %}">
-          {% csrf_token %}
-          <div class="mb-3">
-            <label for="shop_name" class="form-label">Shop name</label>
-            <input type="text" class="form-control" id="shop_name" name="shop_name" placeholder="Enter a shop name."required>
-          </div>
-          <div class="mb-3">
-            <label for="type_of_shop" class="form-label">Type of shop</label>
-            <select class="form-select" id="type_of_shop" name="type_of_shop" required>
-              {% for value, label in types_of_shop %}
-                <option value="{{ value }}" {% if label == 'Supermarket' %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="mb-3">
-            <label for="notes" class="form-label">Notes</label>
-            <textarea class="form-control" id="notes" name="notes" placeholder="Enter a note if you want."></textarea>
-              {% for shop in shops %}
-                <option value="{{ shop.id }}">{{ shop.notes }}</option>
-              {% endfor %}
-          </div>
-          <button type="submit" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_new_shop' %}">Add shop</button>
+        <form id="add-shop-form" method="post" action="{% url 'add_shop' family_slug=request.family.slug %}" class="catalogue-form">
+          {% include "shopping_list/_add_shop_fields.html" %}
         </form>
       </div>
+      {% include "shopping_list/_catalogue_modal_footer.html" with form_id="add-shop-form" submit_key="catalogue_form.add_shop" tooltip_key="tooltip.save_new_shop" %}
     </div>
   </div>
 </div>
 
-<!--javascript to toggle filter disabled<->disabled: Runs any time a checkbox status is changed -->
+<template id="add-shop-defaults">
+  {% include "shopping_list/_add_shop_fields.html" with form=empty_shop_form %}
+</template>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'shopping_list/modal_form_reset.js' %}"></script>
+{% include "shopping_list/_catalogue_modal_errors.html" with modal_id="addShopModal" %}
 {% endblock %}
