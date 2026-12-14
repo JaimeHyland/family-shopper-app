@@ -79,6 +79,11 @@ class ShopForm(forms.ModelForm):
         self.family = family or getattr(self.instance, "family", None)
         if self.family:
             self.instance.family = self.family
+        self.fields["shop_name"].label = t("catalogue_form.shop_name")
+        self.fields["type_of_shop"].label = t("catalogue_form.shop_type")
+        self.fields["notes"].label = t("product_detail.notes")
+        self.fields["shop_name"].widget.attrs["class"] = "form-control"
+        self.fields["type_of_shop"].widget.attrs["class"] = "form-select"
 
     def clean_shop_name(self):
         shop_name = self.cleaned_data.get("shop_name")
@@ -95,8 +100,8 @@ class ShopForm(forms.ModelForm):
 
             if matching_shops.exists():
                 raise ValidationError(
-                    "A current shop with this name already exists "
-                    "for this family."
+                    t("catalogue_form.duplicate_shop"),
+                    code="duplicate",
                 )
 
         return shop_name
@@ -115,6 +120,9 @@ class CategoryForm(forms.ModelForm):
         self.family = family or getattr(self.instance, "family", None)
         if self.family:
             self.instance.family = self.family
+        self.fields["category_name"].label = t("catalogue_form.category_name")
+        self.fields["notes"].label = t("product_detail.notes")
+        self.fields["category_name"].widget.attrs["class"] = "form-control"
 
     def clean_category_name(self):
         category_name = self.cleaned_data.get("category_name")
@@ -133,8 +141,8 @@ class CategoryForm(forms.ModelForm):
 
             if matching_categories.exists():
                 raise ValidationError(
-                    "A current category with this name already exists "
-                    "for this family."
+                    t("catalogue_form.duplicate_category"),
+                    code="duplicate",
                 )
 
         return category_name

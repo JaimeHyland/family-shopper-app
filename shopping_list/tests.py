@@ -6,6 +6,7 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.shortcuts import resolve_url
 from django.utils import timezone
+from django.utils.html import escape
 from types import SimpleNamespace
 from unittest.mock import patch
 import threading
@@ -472,6 +473,307 @@ class CategoryEditTests(TwoFamilyTestCase):
         self.assertEqual(response.status_code, 200)
         self.category_a.refresh_from_db()
         self.assertEqual(self.category_a.category_name, "Category A")
+
+
+class CatalogueFormFeedbackTests(TwoFamilyTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin_a)
+        self.cases = (
+            (Shop, "shop_name", "shop", self.shop_a, ShopForm),
+            (
+                Category, "category_name", "category",
+                self.category_a, CategoryForm,
+            ),
+        )
+
+    def form_data(self, name_field, name, **extra):
+        return {
+            name_field: name,
+            "type_of_shop": "2",
+            "notes": "Keep these notes <and> this detail.",
+            **extra,
+        }
+
+    def assert_visible_errors(self, response, form):
+        for errors in form.errors.values():
+            for error in errors:
+                self.assertContains(response, escape(error), count=1)
+
+    def test_invalid_add_preserves_values_and_actual_errors(self):
+        for model, name_field, kind, existing, _ in self.cases:
+            for name, code in (
+                (getattr(existing, name_field).swapcase(), None),
+                ("x" * 51, "max_length"),
+                ("", "required"),
+            ):
+                with self.subTest(kind=kind, error=code or "duplicate"):
+                    data = self.form_data(name_field, name)
+                    count = model.objects.count()
+                    response = self.client.post(
+                        self.url_a(f"add_{kind}"), data,
+                    )
+
+                    self.assertEqual(response.status_code, 200)
+                    self.assertTemplateUsed(
+                        response, f"shopping_list/{kind}_list.html",
+                    )
+                    form = response.context["form"]
+                    self.assertTrue(form.is_bound)
+                    self.assertEqual(form[name_field].value(), name)
+                    self.assertEqual(form["notes"].value(), data["notes"])
+                    self.assertContains(
+                        response, str(form[name_field]), html=True,
+                    )
+                    self.assertIn(name_field, form.errors)
+                    if code:
+                        self.assertEqual(
+                            form.errors.as_data()[name_field][0].code, code,
+                        )
+                        self.assertNotContains(response, "already exists")
+                    else:
+                        self.assertIn("already exists", form.errors[name_field][0])
+                    self.assert_visible_errors(response, form)
+                    self.assertContains(response, escape(data["notes"]))
+                    self.assertContains(
+                        response,
+                        f"document.getElementById('add{kind.title()}Modal')",
+                    )
+                    self.assertContains(
+                        response, "new bootstrap.Modal(modal).show();", count=1,
+                    )
+                    self.assertEqual(model.objects.count(), count)
+                    self.assertTrue(all(
+                        item.family_id == self.family_a.pk
+                        for item in response.context[f"{kind}_list"]
+                    ))
+
+    def test_invalid_edit_preserves_values_and_does_not_save(self):
+        for model, name_field, kind, existing, _ in self.cases:
+            other = model.objects.create(
+                **{name_field: f"Other {kind}"},
+                **({"type_of_shop": 1} if kind == "shop" else {}),
+                family=self.family_a, creator=self.admin_a,
+            )
+            original_name = getattr(existing, name_field)
+            original_notes = existing.notes
+            for name, code in (
+                (getattr(other, name_field).swapcase(), None),
+                ("x" * 51, "max_length"),
+                ("", "required"),
+            ):
+                with self.subTest(kind=kind, error=code or "duplicate"):
+                    data = self.form_data(name_field, name)
+                    response = self.client.post(
+                        self.url_a(f"{kind}_detail", slug=existing.slug),
+                        data,
+                    )
+
+                    self.assertEqual(response.status_code, 200)
+                    form = response.context["form"]
+                    self.assertTrue(form.is_bound)
+                    self.assertEqual(form[name_field].value(), name)
+                    self.assertEqual(form["notes"].value(), data["notes"])
+                    self.assertContains(
+                        response, str(form[name_field]), html=True,
+                    )
+                    self.assertIn(name_field, form.errors)
+                    if code:
+                        self.assertEqual(
+                            form.errors.as_data()[name_field][0].code, code,
+                        )
+                        self.assertNotContains(response, "already exists")
+                    else:
+                        self.assertIn("already exists", form.errors[name_field][0])
+                    self.assert_visible_errors(response, form)
+                    self.assertContains(response, escape(data["notes"]))
+                    existing.refresh_from_db()
+                    self.assertEqual(
+                        getattr(existing, name_field), original_name,
+                    )
+                    self.assertEqual(existing.notes, original_notes)
+
+    def test_invalid_shop_type_preserves_other_values(self):
+        for route, kwargs in (
+            ("add_shop", {}),
+            ("shop_detail", {"slug": self.shop_a.slug}),
+        ):
+            with self.subTest(route=route):
+                data = self.form_data(
+                    "shop_name", "Valid shop name", type_of_shop="999",
+                )
+                response = self.client.post(
+                    self.url_a(route, **kwargs), data,
+                )
+                form = response.context["form"]
+                self.assertEqual(
+                    form.errors.as_data()["type_of_shop"][0].code,
+                    "invalid_choice",
+                )
+                self.assertEqual(form["shop_name"].value(), data["shop_name"])
+                self.assertEqual(form["notes"].value(), data["notes"])
+                self.assert_visible_errors(response, form)
+                self.assertNotContains(response, "already exists")
+
+    def test_form_wide_errors_appear_before_fields_on_add_and_edit(self):
+        marker = "Please correct the catalogue details."
+        for _, name_field, kind, existing, form_class in self.cases:
+            for route, kwargs in (
+                (f"add_{kind}", {}),
+                (f"{kind}_detail", {"slug": existing.slug}),
+            ):
+                with self.subTest(route=route), patch.object(
+                    form_class, "clean", side_effect=ValidationError(marker),
+                ):
+                    response = self.client.post(
+                        self.url_a(route, **kwargs),
+                        self.form_data(name_field, f"Valid {kind} name"),
+                    )
+                    self.assert_visible_errors(
+                        response, response.context["form"],
+                    )
+                    content = response.content.decode()
+                    self.assertLess(
+                        content.index(marker),
+                        content.index(f'for="id_{name_field}"'),
+                    )
+
+    def test_fresh_add_forms_do_not_reopen_and_keep_existing_defaults(self):
+        for _, name_field, kind, _, _ in self.cases:
+            with self.subTest(kind=kind):
+                response = self.client.get(self.url_a(f"{kind}_list"))
+                self.assertFalse(response.context["form"].is_bound)
+                self.assertContains(
+                    response, f'for="id_{name_field}"',
+                )
+                self.assertNotContains(
+                    response, "new bootstrap.Modal(modal).show();",
+                )
+                if kind == "shop":
+                    self.assertContains(
+                        response,
+                        '<option value="1" selected>Supermarket</option>',
+                        html=True,
+                    )
+
+    def test_valid_add_saves_and_redirects(self):
+        for model, name_field, kind, _, _ in self.cases:
+            with self.subTest(kind=kind):
+                data = self.form_data(name_field, f"New {kind}")
+                response = self.client.post(
+                    self.url_a(f"add_{kind}"), data,
+                )
+                self.assertRedirects(
+                    response, self.url_a(f"{kind}_list"),
+                )
+                created = model.objects.get(
+                    family=self.family_a, **{name_field: data[name_field]},
+                )
+                self.assertEqual(created.creator, self.admin_a)
+                self.assertEqual(created.notes, data["notes"])
+                if kind == "shop":
+                    self.assertEqual(created.type_of_shop, 2)
+
+    def test_valid_edit_saves_and_redirects(self):
+        for _, name_field, kind, existing, _ in self.cases:
+            with self.subTest(kind=kind):
+                data = self.form_data(name_field, f"Renamed {kind}")
+                response = self.client.post(
+                    self.url_a(f"{kind}_detail", slug=existing.slug), data,
+                )
+                self.assertRedirects(
+                    response, self.url_a(f"{kind}_list"),
+                )
+                existing.refresh_from_db()
+                self.assertEqual(
+                    getattr(existing, name_field), data[name_field],
+                )
+                self.assertEqual(existing.notes, data["notes"])
+                if kind == "shop":
+                    self.assertEqual(existing.type_of_shop, 2)
+
+
+class ShopAddDialogTests(TwoFamilyTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin_a)
+
+    def assert_clean_defaults(self, response):
+        defaults = response.context["empty_shop_form"]
+        self.assertFalse(defaults.is_bound)
+        self.assertFalse(defaults.errors)
+        self.assertFalse(defaults["shop_name"].value())
+        self.assertFalse(defaults["notes"].value())
+        self.assertEqual(defaults["type_of_shop"].value(), 1)
+
+    def test_initial_dialog_has_clean_defaults(self):
+        response = self.client.get(self.url_a("shop_list"))
+        self.assert_clean_defaults(response)
+
+    def test_invalid_submission_keeps_values_and_separate_clean_defaults(self):
+        count = Shop.objects.count()
+        data = {
+            "shop_name": self.shop_a.shop_name.swapcase(),
+            "type_of_shop": "2",
+            "notes": "Retain until dismissed.",
+        }
+        response = self.client.post(self.url_a("add_shop"), data)
+
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        self.assertTrue(form.is_bound)
+        for field, value in data.items():
+            self.assertEqual(form[field].value(), value)
+        self.assertEqual(
+            form.errors.as_data()["shop_name"][0].code, "duplicate",
+        )
+        self.assert_clean_defaults(response)
+        self.assertEqual(Shop.objects.count(), count)
+
+
+class CategoryAddDialogTests(TwoFamilyTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin_a)
+
+    def assert_clean_defaults(self, response):
+        defaults = response.context["empty_category_form"]
+        self.assertFalse(defaults.is_bound)
+        self.assertFalse(defaults.errors)
+        self.assertFalse(defaults["category_name"].value())
+        self.assertFalse(defaults["notes"].value())
+
+    def test_initial_dialog_has_clean_defaults(self):
+        response = self.client.get(self.url_a("category_list"))
+        self.assert_clean_defaults(response)
+
+    def test_invalid_submission_preserves_values_and_can_be_corrected(self):
+        count = Category.objects.count()
+        data = {
+            "category_name": self.category_a.category_name.swapcase(),
+            "notes": "Retain until dismissed or saved.",
+        }
+        response = self.client.post(self.url_a("add_category"), data)
+
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        self.assertTrue(form.is_bound)
+        for field, value in data.items():
+            self.assertEqual(form[field].value(), value)
+        self.assertEqual(
+            form.errors.as_data()["category_name"][0].code, "duplicate",
+        )
+        self.assert_clean_defaults(response)
+        self.assertEqual(Category.objects.count(), count)
+
+        data["category_name"] = "Corrected category"
+        corrected = self.client.post(self.url_a("add_category"), data)
+        self.assertRedirects(corrected, self.url_a("category_list"))
+        created = Category.objects.get(
+            family=self.family_a, category_name=data["category_name"],
+        )
+        self.assertEqual(created.notes, data["notes"])
+        self.assertEqual(Category.objects.count(), count + 1)
 
 
 class InBasketOwnershipTests(TwoFamilyTestCase):

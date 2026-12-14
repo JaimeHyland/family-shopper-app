@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n_json %}
+{% load static i18n_json %}
 
 {% block content %}
 
@@ -9,9 +9,9 @@
       <div class="row">
 
         <div class="col-12">
-          <button type="button" class="btn btn-primary w-100 icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_category' %}" data-bs-toggle="modal" data-bs-target="#addCategoryModal">Add a new category</button>
+          <button type="button" class="btn btn-primary w-100 icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_category' %}" data-bs-toggle="modal" data-bs-target="#addCategoryModal">{% t 'catalogue_form.new_category' %}</button>
         </div>
-        <h3 class="mx-3">Categories</h3>
+        <h3 class="mx-3">{% t 'nav.categories' %}</h3>
       </div>
       <div class="row">
         <form id="category-list-form" method="get" action="" class="w-100">
@@ -35,32 +35,33 @@
 </div>
 <!-- Modal to allow user to add category to the category list -->
 
-<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-labelledby="addCategoryModalLabel" aria-hidden="true">
+<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-labelledby="addCategoryModalLabel" aria-hidden="true" data-reset-form="add-category-form" data-reset-template="add-category-defaults">
   <div class="modal-dialog">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="addCategoryModalLabel">Add a new category</h5>
+        <h5 class="modal-title" id="addCategoryModalLabel">{% t 'catalogue_form.new_category' %}</h5>
         <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body">
         <form id="add-category-form" method="post" action="{% url 'add_category' family_slug=request.family.slug %}">
-          {% csrf_token %}
-          <div class="mb-3">
-            <label for="category_name" class="form-label">Category name</label>
-            <input type="text" class="form-control" id="category_name" name="category_name" placeholder="Enter a category name."required>
-          </div>
-          <div class="mb-3">
-            <label for="notes" class="form-label">Notes</label>
-            <textarea class="form-control" id="notes" name="notes" placeholder="Enter a note if you want."></textarea>
-            {% for category in categories %}
-              <option value="{{ category.id }}">{{ category.notes }}</option>
-            {% endfor %}
-          </div>
-          <button type="submit" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_new_category' %}">Add category</button>
+          {% include "shopping_list/_add_category_fields.html" %}
         </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'product_detail.cancel' %}</button>
+        <button type="submit" form="add-category-form" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_new_category' %}">{% t 'catalogue_form.add_category' %}</button>
       </div>
     </div>
   </div>
 </div>
 
+<template id="add-category-defaults">
+  {% include "shopping_list/_add_category_fields.html" with form=empty_category_form %}
+</template>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'shopping_list/modal_form_reset.js' %}"></script>
+{% include "shopping_list/_catalogue_modal_errors.html" with modal_id="addCategoryModal" %}
 {% endblock %}

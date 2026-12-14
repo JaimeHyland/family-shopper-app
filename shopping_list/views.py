@@ -1379,11 +1379,17 @@ class ProductListView(FamilyMembershipRequiredMixin, View):
 class ShopListView(FamilyMembershipRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         shopList = Shop.objects.filter(family=request.family, current=True)
-        types_of_shop = Shop.TYPES_OF_SHOP
+        form = ShopForm(
+            family=request.family, initial={'type_of_shop': 1},
+        )
         return render(
             request,
             'shopping_list/shop_list.html',
-            {'shop_list': shopList, 'types_of_shop': types_of_shop}
+            {
+                'shop_list': shopList,
+                'form': form,
+                'empty_shop_form': form,
+            }
         )
 
 
@@ -1393,10 +1399,15 @@ class CategoryListView(FamilyMembershipRequiredMixin, View):
         categoryList = Category.objects.filter(
             family=request.family, current=True,
         )
+        form = CategoryForm(family=request.family)
         return render(
             request,
             'shopping_list/category_list.html',
-            {'category_list': categoryList}
+            {
+                'category_list': categoryList,
+                'form': form,
+                'empty_category_form': form,
+            }
         )
 
 
@@ -1435,75 +1446,6 @@ class ProductView(FamilyMembershipRequiredMixin, View):
             request,
             'shopping_list/product.html',
             {'form': form, 'product': product}
-        )
-
-
-@method_decorator(login_required, name='dispatch')
-class ShopView(FamilyMembershipRequiredMixin, View):
-    def get(self, request, *args, **kwargs):
-        slug = self.kwargs.get('slug')
-        shop = get_object_or_404(Shop, slug=slug, family=request.family)
-        form = ShopForm(instance=shop, family=request.family)
-        return render(
-            request,
-            'shopping_list/shop.html',
-            {'form': form, 'shop': shop}
-        )
-
-    def post(self, request, *args, **kwargs):
-        slug = self.kwargs.get('slug')
-        shop = get_object_or_404(Shop, slug=slug, family=request.family)
-        if not is_family_admin(request):
-            raise PermissionDenied
-        form = ShopForm(request.POST, instance=shop, family=request.family)
-        if form.is_valid():
-            form.save()
-            return redirect(
-                'shop_list', family_slug=request.family.slug,
-            )
-        else:
-            for field, errors in form.errors.items():
-                print(f"{field}: {errors}")
-        return render(
-            request,
-            'shopping_list/shop.html',
-            {'form': form, 'shop': shop}
-        )
-
-
-@method_decorator(login_required, name='dispatch')
-class CategoryView(FamilyMembershipRequiredMixin, View):
-    def get(self, request, *args, **kwargs):
-        slug = self.kwargs.get('slug')
-        category = get_object_or_404(
-            Category, slug=slug, family=request.family,
-        )
-        form = CategoryForm(instance=category, family=request.family)
-        return render(
-            request,
-            'shopping_list/category.html',
-            {'form': form, 'category': category}
-        )
-
-    def post(self, request, *args, **kwargs):
-        slug = self.kwargs.get('slug')
-        category = get_object_or_404(
-            Category, slug=slug, family=request.family,
-        )
-        form = CategoryForm(
-            request.POST, instance=category, family=request.family,
-        )
-        if form.is_valid():
-            form.save()
-            return redirect(
-                'category_list', family_slug=request.family.slug,
-            )
-        else:
-            messages.error(request, "A category with this name already exists.") # noqa
-        return render(
-            request,
-            'shopping_list/category.html',
-            {'form': form, 'category': category}
         )
 
 
@@ -2002,40 +1944,6 @@ class AddProductView(FamilyMembershipRequiredMixin, View):
             messages.error(request, "A product with this name already exists.")
         return redirect(
             'product_list', family_slug=request.family.slug,
-        )
-
-
-@method_decorator(login_required, name='dispatch')
-class AddShopView(FamilyMembershipRequiredMixin, View):
-    def post(self, request, *args, **kwargs):
-        if not has_family_permission(request, 'can_add_shops'):
-            raise PermissionDenied
-        form = ShopForm(request.POST, family=request.family)
-        if form.is_valid():
-            shop = form.save(commit=False)
-            shop.family = request.family
-            shop.creator = request.user
-            shop.save()
-        else:
-            messages.error(request, "A shop with this name already exists.")
-        return redirect(
-            'shop_list', family_slug=request.family.slug,
-        )
-
-
-@method_decorator(login_required, name='dispatch')
-class AddCategoryView(FamilyMembershipRequiredMixin, View):
-    def post(self, request, *args, **kwargs):
-        form = CategoryForm(request.POST, family=request.family)
-        if form.is_valid():
-            category = form.save(commit=False)
-            category.family = request.family
-            category.creator = request.user
-            category.save()
-        else:
-            messages.error(request, "A category with this name already exists.")
-        return redirect(
-            'category_list', family_slug=request.family.slug,
         )
 
 

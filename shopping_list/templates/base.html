@@ -182,10 +182,10 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Only executed if there are errors in the form
-        var errorToast = new bootstrap.Toast(
-            document.getElementById('errorToast')
-        );
-        errorToast.show();
+        var errorToastElement = document.getElementById('errorToast');
+        if (errorToastElement) {
+            new bootstrap.Toast(errorToastElement).show();
+        }
     });
 </script>
 

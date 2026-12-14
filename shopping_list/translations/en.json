@@ -148,5 +148,14 @@
   "shopping_list.final_unit.title": "Remove one from the list?",
   "shopping_list.final_unit.description": "This is the last outstanding unit of this product. Remove it and reduce the required quantity by one?",
   "shopping_list.final_unit.dismiss": "Keep item",
-  "shopping_list.final_unit.confirm": "Remove one"
+  "shopping_list.final_unit.confirm": "Remove one",
+  "catalogue_form.shop_name": "Shop name",
+  "catalogue_form.shop_type": "Type of shop",
+  "catalogue_form.category_name": "Category name",
+  "catalogue_form.add_shop": "Add shop",
+  "catalogue_form.new_shop": "Add a new shop",
+  "catalogue_form.add_category": "Add category",
+  "catalogue_form.new_category": "Add a new category",
+  "catalogue_form.duplicate_shop": "A current shop with this name already exists for this family.",
+  "catalogue_form.duplicate_category": "A current category with this name already exists for this family."
 }

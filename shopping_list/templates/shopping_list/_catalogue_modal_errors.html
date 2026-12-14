@@ -1,0 +1,8 @@
+{% if form.errors %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var modal = document.getElementById('{{ modal_id|escapejs }}');
+    new bootstrap.Modal(modal).show();
+});
+</script>
+{% endif %}
