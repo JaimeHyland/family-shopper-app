@@ -65,7 +65,7 @@ def hash_token(raw_token: str) -> str:
 
 def generate_registration_token() -> tuple[str, str]:
     """Return (raw_token, token_digest). Only the digest is ever stored."""
-    raw_token = secrets.token_urlsafe(48)
+    raw_token = secrets.token_urlsafe(24)
     return raw_token, hash_token(raw_token)
 
 

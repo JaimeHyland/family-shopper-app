@@ -129,6 +129,28 @@ class InviteMemberViewTests(TestCase):
         )
         self.assertEqual(pending.family, self.family)
         self.assertEqual(pending.invited_by, self.admin)
+        self.assertTrue(mail.outbox[0].body.lstrip().startswith("Hello,"))
+
+    def test_invite_email_greets_an_existing_recipient_by_name(self):
+        other_family = Family.objects.create(name="Other Family")
+        recipient = User.objects.create_user(
+            username="member_recipient", email="recipient@example.com",
+        )
+        FamilyMembership.objects.create(
+            family=other_family, user=recipient, display_name="Known Invitee",
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            _family_url(self.family, "invite_member"),
+            {"method": "email", "email": recipient.email},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(
+            mail.outbox[0].body.lstrip().startswith("Hi Known Invitee,"),
+        )
 
     def test_invite_by_email_already_a_member_is_rejected(self):
         member = User.objects.create_user(

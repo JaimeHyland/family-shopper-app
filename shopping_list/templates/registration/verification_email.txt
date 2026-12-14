@@ -1,9 +1,8 @@
-Hello,
-
-Someone requested registration of a family called "{{ family_name }}" on the Family Shopping List app using this email address.
-
-To finish setting up your admin account, open this link:
+{% autoescape off %}{% if family_name %}Hi {{ recipient_name }}, thanks for setting up {{ family_name }} on Family Shopper. Verify your email to finish setting up your family account.{% else %}Hi {{ recipient_name }}, thanks for signing up for Family Shopper. Verify your email to finish setting up your account.{% endif %}
 
 {{ completion_url }}
 
-This link will expire soon and can only be used once. If you didn't request this, you can safely ignore this email.
+This link expires in 30 minutes and can only be used once.
+
+If you didn't request this, you can safely ignore this email.
+{% endautoescape %}

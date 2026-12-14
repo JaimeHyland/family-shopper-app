@@ -142,6 +142,7 @@ class _RegistrationRequestView(AuthenticatedRedirectMixin, View):
 
         form = self.form_class(request.POST)
         if form.is_valid():
+            request.session.pop("registration_contact", None)
             result = request_family_admin_registration(
                 family_name=self.get_family_name(form),
                 email=form.cleaned_data["email"],
@@ -170,6 +171,11 @@ class _RegistrationRequestView(AuthenticatedRedirectMixin, View):
                     })
             # Same generic outcome regardless of cooldown/existing-account/
             # brand-new-request -- never discloses which case applied.
+            request.session["registration_contact"] = {
+                "name": self.get_display_name(form),
+                "email": form.cleaned_data["email"],
+                "mode": self.registration_mode,
+            }
             # The mode query param only indicates which FORM was
             # submitted (a public, non-sensitive choice the visitor
             # already made), never whether that email exists.
@@ -216,8 +222,13 @@ class SoloRegistrationRequestView(_RegistrationRequestView):
 
 
 def registration_check_email(request):
+    mode = request.GET.get("mode")
+    contact = request.session.get("registration_contact", {})
+    if contact.get("mode") != mode:
+        contact = {}
     return render(request, "registration/check_email.html", {
-        "registration_mode": request.GET.get("mode"),
+        "registration_mode": mode,
+        "registration_contact": contact,
     })
 
 
@@ -346,8 +357,9 @@ class RegistrationCompletionView(View):
             messages.success(
                 request, "Welcome! Your account has been created.",
             )
+        request.session.pop("registration_contact", None)
         return redirect(
-            "seed_lists", family_slug=result.family.slug,
+            "shopping_list", family_slug=result.family.slug,
         )
 
     def _post_existing_user(self, request, token, pending):
@@ -379,8 +391,9 @@ class RegistrationCompletionView(View):
             messages.success(
                 request, "Your new account has been created.",
             )
+        request.session.pop("registration_contact", None)
         return redirect(
-            "seed_lists", family_slug=result.family.slug,
+            "shopping_list", family_slug=result.family.slug,
         )
 
     def _ambiguous_response(self, request):

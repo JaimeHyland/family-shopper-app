@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from allauth.account.models import EmailAddress
+from allauth.account.adapter import get_adapter
 
 from .models import Family, FamilyMembership, PendingFamilyAdminRegistration
 from .registration import (
@@ -97,6 +98,7 @@ class LoginTemplateTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["reset.target@example.com"])
+        self.assertIn("Hi ResetTarget,", mail.outbox[0].body)
 
 
 class HomepageRoutingTests(TestCase):
@@ -358,6 +360,95 @@ class RegistrationRequestViewTests(TestCase):
         )
 
 
+class RegistrationVerificationEmailTests(TestCase):
+    def test_family_and_solo_receive_matching_text_and_html_links(self):
+        for kind, data in (
+            ("family", {
+                "admin_name": "Family O'Applicant & co",
+                "family_name": "Email <Family>",
+                "email": "family.verification@example.com",
+            }),
+            ("solo", {
+                "name": "Solo Applicant",
+                "email": "solo.verification@example.com",
+            }),
+        ):
+            with self.subTest(kind=kind):
+                previous_count = len(mail.outbox)
+                response = self.client.post(
+                    reverse(f"{kind}_registration_request"), data,
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(len(mail.outbox), previous_count + 1)
+                message = mail.outbox[-1]
+                raw_token = message.body.split("verify/")[1].split("/")[0]
+                self.assertRegex(raw_token, r"\A[A-Za-z0-9_-]{32}\Z")
+                completion_url = "http://testserver" + reverse(
+                    "registration_complete", kwargs={"token": raw_token},
+                )
+                self.assertEqual(message.content_subtype, "plain")
+                self.assertIn(completion_url, message.body)
+                self.assertEqual(len(message.alternatives), 1)
+                html_body, mimetype = message.alternatives[0]
+                self.assertEqual(mimetype, "text/html")
+                self.assertIn(
+                    f'<a href="{completion_url}">Verify your email</a>',
+                    html_body,
+                )
+                name = data.get("admin_name", data.get("name"))
+                if kind == "family":
+                    intro = (
+                        f"Hi {name}, thanks for setting up {data['family_name']} "
+                        "on Family Shopper. Verify your email to finish "
+                        "setting up your family account."
+                    )
+                else:
+                    intro = (
+                        f"Hi {name}, thanks for signing up for Family Shopper. "
+                        "Verify your email to finish setting up your account."
+                    )
+                self.assertIn(intro, message.body)
+                self.assertIn(escape(intro), html_body)
+                ignore = (
+                    "If you didn't request this, you can safely ignore "
+                    "this email."
+                )
+                self.assertTrue(message.body.rstrip().endswith(ignore))
+                self.assertIn(f"<p>{ignore}</p>\n</body>", html_body)
+                self.assertNotIn("admin account", message.body)
+                inbox = self.client.get(response["Location"])
+                self.assertContains(
+                    inbox,
+                    f"Thanks, {escape(name)}. We sent a verification email "
+                    f"to {data['email']}.",
+                )
+                self.assertContains(inbox, "spam or junk folder")
+                self.assertNotIn(data["email"], response["Location"])
+
+    def test_account_email_greeting_uses_available_name(self):
+        family = Family.objects.create(name="Account Email Family")
+        known = User.objects.create_user(
+            username="member_known", email="known@example.com",
+        )
+        FamilyMembership.objects.create(
+            family=family, user=known, display_name="Known Recipient",
+        )
+        unnamed = User.objects.create_user(
+            username="member_unnamed", email="unnamed@example.com",
+        )
+        for user, greeting in (
+            (known, "Hi Known Recipient,"),
+            (unnamed, "Hello,"),
+        ):
+            with self.subTest(user=user):
+                message = get_adapter().render_mail(
+                    "account/email/email_confirmation", user.email,
+                    {"user": user, "activate_url": "http://testserver/confirm/"},
+                )
+                self.assertTrue(message.body.lstrip().startswith(greeting))
+                self.assertNotIn(user.username, message.body)
+
+
 class RegistrationEmailFailureTests(TestCase):
     def test_failure_is_visible_once_retains_values_and_allows_retry(self):
         for kind, data in (
@@ -391,6 +482,7 @@ class RegistrationEmailFailureTests(TestCase):
                 self.assertContains(response, 'class="alert alert-danger"')
                 self.assertContains(response, 'role="alert"')
                 self.assertNotContains(response, "Simulated SMTP diagnostic")
+                self.assertNotIn("registration_contact", self.client.session)
                 self.assertIn("Simulated SMTP diagnostic", logs.output[0])
                 for field, value in data.items():
                     self.assertEqual(
@@ -540,7 +632,7 @@ class SoloRegistrationRequestViewTests(TestCase):
         family = Family.objects.get(name="Solo Applicant")
         self.assertRedirects(
             response,
-            reverse("seed_lists", kwargs={"family_slug": family.slug}), # noqa
+            reverse("shopping_list", kwargs={"family_slug": family.slug}), # noqa
         )
         self.assertEqual(family.memberships.count(), 1)
         self.assertTrue(family.is_solo)
@@ -863,7 +955,10 @@ class RegistrationCompletionViewTests(TestCase):
         }
 
     def test_get_with_valid_token_shows_form_without_consuming(self):
-        raw_token, pending = self._request_registration()
+        now = timezone.now()
+        with patch("shopping_list.registration.timezone.now", return_value=now):
+            raw_token, pending = self._request_registration()
+        self.assertEqual(pending.expires_at, now + timedelta(minutes=30))
 
         response = self.client.get(
             reverse("registration_complete", kwargs={"token": raw_token}),
@@ -873,6 +968,27 @@ class RegistrationCompletionViewTests(TestCase):
         self.assertContains(response, "Complete Family")
         pending.refresh_from_db()
         self.assertIsNone(pending.consumed_at)
+
+    def test_legacy_token_can_be_opened_and_completed(self):
+        raw_token = "L" * 64
+        pending = PendingFamilyAdminRegistration.objects.create(
+            email="legacy@example.com", family_name="Legacy Family",
+            token_digest=hash_token(raw_token),
+            expires_at=timezone.now() + timedelta(minutes=30),
+        )
+        url = reverse("registration_complete", kwargs={"token": raw_token})
+
+        self.assertContains(self.client.get(url), "Legacy Family")
+        pending.refresh_from_db()
+        self.assertIsNone(pending.consumed_at)
+
+        response = self.client.post(url, self._new_user_payload())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(User.objects.filter(email="legacy@example.com").exists())
+        self.assertFalse(
+            PendingFamilyAdminRegistration.objects.filter(pk=pending.pk).exists(),
+        )
 
     def test_get_with_invalid_token_shows_invalid_token_page(self):
         response = self.client.get(
@@ -929,7 +1045,7 @@ class RegistrationCompletionViewTests(TestCase):
         family = Family.objects.get(name="Successful Family")
         self.assertRedirects(
             response,
-            reverse("seed_lists", kwargs={"family_slug": family.slug}), # noqa
+            reverse("shopping_list", kwargs={"family_slug": family.slug}), # noqa
         )
         self.assertEqual(User.objects.filter(email="admin2@example.com").count(), 1) # noqa
 
@@ -990,6 +1106,12 @@ class RegistrationCompletionViewTests(TestCase):
         )
         pending.expires_at = timezone.now() - timedelta(minutes=1)
         pending.save(update_fields=["expires_at"])
+        self.assertEqual(
+            self.client.get(
+                reverse("registration_complete", kwargs={"token": raw_token}),
+            ).status_code,
+            400,
+        )
 
         response = self.client.post(
             reverse("registration_complete", kwargs={"token": raw_token}),
@@ -1022,6 +1144,12 @@ class RegistrationCompletionViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            self.client.get(
+                reverse("registration_complete", kwargs={"token": raw_token}),
+            ).status_code,
+            400,
+        )
         self.assertEqual(User.objects.count(), 1)
 
     def test_email_collision_at_completion_time_rolls_back_everything(self):
@@ -1170,7 +1298,7 @@ class ExistingEmailRegistrationTests(TestCase):
         new_family = Family.objects.get(name="Second Family")
         self.assertRedirects(
             response,
-            reverse("seed_lists", kwargs={"family_slug": new_family.slug}), # noqa
+            reverse("shopping_list", kwargs={"family_slug": new_family.slug}), # noqa
         )
         memberships = FamilyMembership.objects.filter(user=self.existing_user) # noqa
         self.assertEqual(memberships.count(), 2)

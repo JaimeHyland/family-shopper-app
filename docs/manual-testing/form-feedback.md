@@ -12,6 +12,35 @@
 
 ## Registration
 
+### Verification email and link
+
+1. With a development-only console/file email backend, request both family
+   and individual registration. Inspect each message: the plain-text part
+   contains the full URL; the HTML part links "Verify your email" to that
+   same URL. New links use `/register/verify/` and a 32-character token.
+   Both versions greet the entered name. Solo copy refers to signing up
+   for an account; family copy names the family and refers to a family
+   account. The inbox page shows the submitted name and email and suggests
+   checking spam/junk. Neither value appears in the redirect URL.
+2. Open a link without submitting, then open it again: the completion form
+   remains available. Complete registration successfully, then reopen the
+   link: it is rejected. Automated tests also check the 30-minute lifetime,
+   expired links and completion using an older 64-character token.
+3. After successful solo and family setup, confirm the new family's own
+   Shopping List opens, with no shops or starter products created.
+4. Open Products, then "Use a seed list". All three product starters should
+   be available, with the appropriate solo/family default. Import Milk:
+   it appears in Products, not the Shopping List, and no shops are created.
+   Product datasets live in `shopping_list/seed_data/products/`; the Cork
+   and Berlin shop JSON files remain separately in `shopping_list/seed_data/`.
+   Missing or invalid product datasets may stop this explicit picker, but
+   must not stop registration.
+5. Password-reset/account emails should greet an existing recipient by
+   their stored name. Invitations do likewise for known recipients; new
+   email-only invitees and accounts without a known name use "Hello".
+
+### Email delivery failure
+
 The automated `RegistrationEmailFailureTests` mock email delivery to fail:
 they never contact STRATO. For an interactive check, start a separate local
 development server with the same mock:

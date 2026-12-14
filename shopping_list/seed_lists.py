@@ -13,7 +13,7 @@ from django.db import transaction
 from .models import Category, Family, FamilyMembership, Product
 
 
-SEED_DATA_DIR = Path(__file__).resolve().parent / "seed_data"
+SEED_DATA_DIR = Path(__file__).resolve().parent / "seed_data" / "products"
 
 
 @dataclass
@@ -80,7 +80,7 @@ def load_seed_lists():
 
 def get_default_seed_id(seeds, family):
     """
-    The seed_id (a key into `seeds`, i.e. a seed_data/*.json filename
+    The seed_id (a key into `seeds`, i.e. a seed_data/products/*.json filename
     stem) to pre-select the first time a member visits the seed-list
     page, chosen according to the kind of family they belong to --
     configured via settings.DEFAULT_SEED_LIST_BY_USER_TYPE, so either
