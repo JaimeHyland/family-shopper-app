@@ -156,6 +156,8 @@
   "catalogue_form.shop_type": "Type of shop",
   "catalogue_form.category_name": "Category name",
   "catalogue_form.add_shop": "Add shop",
+  "catalogue_form.add_product": "Add product",
+  "catalogue_form.new_product": "Add a new product",
   "catalogue_form.new_shop": "Add a new shop",
   "catalogue_form.add_category": "Add category",
   "catalogue_form.new_category": "Add a new category",

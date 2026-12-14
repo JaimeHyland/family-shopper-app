@@ -1,4 +1,4 @@
 {% csrf_token %}
 {% if form.non_field_errors %}<div class="text-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 {% include "shopping_list/_catalogue_form_field.html" with field=form.category_name %}
-{% include "shopping_list/_catalogue_form_field.html" with field=form.notes plain_text=True %}
+{% include "shopping_list/_catalogue_form_field.html" with field=form.notes %}

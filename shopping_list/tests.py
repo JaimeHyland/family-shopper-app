@@ -10,6 +10,7 @@ from django.utils.html import escape
 from types import SimpleNamespace
 from unittest.mock import patch
 import threading
+import re
 
 from allauth.account.models import EmailAddress
 from asgiref.sync import sync_to_async
@@ -185,6 +186,49 @@ class CatalogueDetailLayoutTests(TwoFamilyTestCase):
                             f'aria-label="View details for {kind} {getattr(item, name_field)}"',
                         )
 
+    def test_admin_sees_own_fields_and_product_style_actions(self):
+        self.client.force_login(self.admin_a)
+        for kind, record, name_field, fields in self.cases:
+            with self.subTest(kind=kind):
+                response = self.client.get(
+                    self.url_a(f"{kind}_detail", slug=record.slug),
+                )
+                self.assertContains(
+                    response, f'<h1 class="h3 mb-3">{getattr(record, name_field)}</h1>',
+                    html=True,
+                )
+                for field in fields:
+                    self.assertContains(response, f'name="{field}"')
+                self.assertContains(response, f'form="{kind}-detail-form"')
+                self.assertContains(response, 'class="catalogue-form-actions"')
+                self.assertContains(
+                    response, self.url_a(f"{kind}_delete", slug=record.slug),
+                )
+                self.assertContains(
+                    response,
+                    f'<a href="{self.url_a(f"{kind}_list")}" class="btn btn-secondary">Cancel</a>',
+                    html=True,
+                )
+
+    def test_member_sees_details_without_edit_or_delete_controls(self):
+        self.client.force_login(self.member_a)
+        for kind, record, name_field, _ in self.cases:
+            record.notes = f"Read-only {kind} notes"
+            record.save()
+            with self.subTest(kind=kind):
+                response = self.client.get(
+                    self.url_a(f"{kind}_detail", slug=record.slug),
+                )
+                self.assertContains(response, getattr(record, name_field))
+                self.assertContains(response, record.notes)
+                self.assertNotContains(response, f'id="{kind}-detail-form"')
+                self.assertNotContains(
+                    response, self.url_a(f"{kind}_delete", slug=record.slug),
+                )
+                if kind == "shop":
+                    self.assertContains(response, record.get_type_of_shop_display())
+
+
 class OptionalProductShopTests(TwoFamilyTestCase):
     def setUp(self):
         super().setUp()
@@ -251,11 +295,15 @@ class OptionalProductShopTests(TwoFamilyTestCase):
             create = self.client.get(
                 self.url_a("product_list"), HTTP_ACCEPT_LANGUAGE=language,
             ).content.decode()
-            select = create.split('<select class="form-select" id="default_shop"', 1)[1]
-            select = select.split("</select>", 1)[0]
+            select = re.search(
+                r'<select\b[^>]*\bid="default_shop"[^>]*>.*?</select>',
+                create, flags=re.S,
+            ).group(0)
             self.assertNotIn("required", select.split(">", 1)[0])
-            self.assertIn(f'<option value="">{label}</option>', select)
-            self.assertNotIn("selected", select)
+            self.assertRegex(
+                select, r'<option value=""(?: selected)?>' + re.escape(label) + r'</option>',
+            )
+            self.assertNotRegex(select, r'<option value="[^"]+" selected')
             detail = self.client.get(
                 self.url_a("product_detail", slug=self.product_a.slug),
                 HTTP_ACCEPT_LANGUAGE=language,
@@ -755,6 +803,53 @@ class CataloguePlainNotesTests(TwoFamilyTestCase):
                 self.assertRedirects(saved, self.url_a(f"{kind}_list"))
                 record.refresh_from_db()
                 self.assertEqual(record.notes, stored)
+
+    def test_product_add_keeps_defaults_and_saves_plain_notes(self):
+        response = self.client.get(self.url_a("product_list"))
+        form = response.context["product_form"]
+        self.assertEqual(form["category"].value(), self.category_a.pk)
+        groceries = Category.objects.create(
+            category_name="Groceries", family=self.family_a, creator=self.admin_a,
+        )
+        response = self.client.get(self.url_a("product_list"))
+        form = response.context["product_form"]
+        self.assertEqual(form["category"].value(), groceries.pk)
+        self.assertEqual(form["default_quantity"].value(), 1)
+        self.assertEqual(form["default_unit"].value(), "")
+        self.assertFalse(form["default_shop"].value())
+        self.assertFalse(form["notes"].value())
+        self.assertIs(form, response.context["empty_product_form"])
+        self.assertContains(response, 'data-reset-form="add-product-form"')
+        self.assertContains(response, 'form="add-product-form"')
+        self.assertNotContains(response, "/summernote/editor/")
+        notes = "Line 1 <and>\nLine 2"
+        saved = self.client.post(self.url_a("add_product"), {
+            "product_name": "Plain notes product", "category": groceries.pk,
+            "default_quantity": 1, "default_unit": "item", "notes": notes,
+        })
+        self.assertRedirects(saved, self.url_a("product_list"))
+        self.assertEqual(
+            Product.objects.get(
+                family=self.family_a, product_name="Plain notes product",
+            ).notes,
+            notes,
+        )
+
+    def test_invalid_product_add_keeps_existing_rejection_flow(self):
+        count = Product.objects.count()
+        max_length = Product._meta.get_field("product_name").max_length
+        for name in (
+            self.product_a.product_name.swapcase(), "x" * (max_length + 1),
+        ):
+            with self.subTest(name=name):
+                response = self.client.post(self.url_a("add_product"), {
+                    "product_name": name, "category": self.category_a.pk,
+                    "default_quantity": 1, "default_unit": "item",
+                    "notes": "Do not save these notes",
+                })
+                self.assertRedirects(response, self.url_a("product_list"))
+                self.assertEqual(Product.objects.count(), count)
+
 
 class ShopAddDialogTests(TwoFamilyTestCase):
     def setUp(self):

@@ -1,0 +1,5 @@
+{% load i18n_json %}
+<div class="modal-footer catalogue-form-actions">
+  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'product_detail.cancel' %}</button>
+  <button type="submit" form="{{ form_id }}" class="btn btn-primary icon-tooltip tooltip-start" title="{% t tooltip_key %}">{% t submit_key %}</button>
+</div>

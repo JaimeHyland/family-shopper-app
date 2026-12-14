@@ -32,21 +32,18 @@
 <!-- Modal to allow user to add shop to the shop list -->
 
 <div class="modal fade" id="addShopModal" tabindex="-1" aria-labelledby="addShopModalLabel" aria-hidden="true" data-reset-form="add-shop-form" data-reset-template="add-shop-defaults">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="addShopModalLabel">{% t 'catalogue_form.new_shop' %}</h5>
         <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body">
-        <form id="add-shop-form" method="post" action="{% url 'add_shop' family_slug=request.family.slug %}">
+        <form id="add-shop-form" method="post" action="{% url 'add_shop' family_slug=request.family.slug %}" class="catalogue-form">
           {% include "shopping_list/_add_shop_fields.html" %}
         </form>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'product_detail.cancel' %}</button>
-        <button type="submit" form="add-shop-form" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_new_shop' %}">{% t 'catalogue_form.add_shop' %}</button>
-      </div>
+      {% include "shopping_list/_catalogue_modal_footer.html" with form_id="add-shop-form" submit_key="catalogue_form.add_shop" tooltip_key="tooltip.save_new_shop" %}
     </div>
   </div>
 </div>

@@ -1306,6 +1306,21 @@ class ProductListView(FamilyMembershipRequiredMixin, View):
         categories = Category.objects.filter(family=request.family)
         shops = Shop.objects.filter(family=request.family)
 
+        default_category = next(
+            (category for category in categories if category.category_name == "Groceries"),
+            next(iter(categories), None),
+        )
+        product_form = ProductForm(
+            family=request.family, auto_id="%s",
+            initial={
+                "category": default_category,
+                "default_quantity": 1,
+                "default_unit": "",
+            },
+        )
+        for name in ("default_quantity", "default_unit"):
+            product_form.fields[name].required = True
+
         # Options for the filter modal: only currently-active ones, each
         # annotated with whether it's presently selected.
         filter_categories = list(Category.objects.filter(
@@ -1371,6 +1386,8 @@ class ProductListView(FamilyMembershipRequiredMixin, View):
             'filter_categories': filter_categories,
             'filter_shops': filter_shops,
             'duplicate_conflicts': get_pending_duplicate_conflicts(request),
+            'product_form': product_form,
+            'empty_product_form': product_form,
         })
 
 

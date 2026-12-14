@@ -26,6 +26,21 @@ class ProductForm(forms.ModelForm):
         if self.family:
             self.instance.family = self.family
 
+        for name, label in (
+            ("product_name", "product_detail.product"),
+            ("category", "product_detail.category"),
+            ("default_quantity", "product_detail.default_quantity"),
+            ("default_unit", "product_detail.default_unit"),
+            ("default_shop", "product_detail.default_shop"),
+            ("notes", "product_detail.notes"),
+        ):
+            field = self.fields[name]
+            field.label = t(label)
+            field.widget.attrs["class"] = (
+                "form-select" if isinstance(field.widget, forms.Select)
+                else "form-control"
+            )
+
         # A category is required for ordinary product creation/editing.
         self.fields["category"].required = True
         self.fields["default_shop"].empty_label = t("product_detail.no_default_shop")

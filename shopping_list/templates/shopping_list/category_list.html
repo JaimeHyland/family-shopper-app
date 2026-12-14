@@ -35,21 +35,18 @@
 <!-- Modal to allow user to add category to the category list -->
 
 <div class="modal fade" id="addCategoryModal" tabindex="-1" aria-labelledby="addCategoryModalLabel" aria-hidden="true" data-reset-form="add-category-form" data-reset-template="add-category-defaults">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="addCategoryModalLabel">{% t 'catalogue_form.new_category' %}</h5>
         <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body">
-        <form id="add-category-form" method="post" action="{% url 'add_category' family_slug=request.family.slug %}">
+        <form id="add-category-form" method="post" action="{% url 'add_category' family_slug=request.family.slug %}" class="catalogue-form">
           {% include "shopping_list/_add_category_fields.html" %}
         </form>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'product_detail.cancel' %}</button>
-        <button type="submit" form="add-category-form" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_new_category' %}">{% t 'catalogue_form.add_category' %}</button>
-      </div>
+      {% include "shopping_list/_catalogue_modal_footer.html" with form_id="add-category-form" submit_key="catalogue_form.add_category" tooltip_key="tooltip.save_new_category" %}
     </div>
   </div>
 </div>

@@ -10,43 +10,23 @@
       {% for message in messages %}
       <div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>
       {% endfor %}
-      <form method="post" action="" id="product-detail-form" class="product-detail-form">
+      <form method="post" action="" id="product-detail-form" class="catalogue-form product-detail-form">
         {% csrf_token %}
-        {{ form.non_field_errors }}
-        <div class="mb-3">
-          <label for="{{ form.product_name.id_for_label }}" class="form-label">{% t 'product_detail.product' %}</label>
-          {{ form.product_name }}
-          {{ form.product_name.errors }}
-        </div>
-        <div class="mb-3">
-          <label for="{{ form.category.id_for_label }}" class="form-label">{% t 'product_detail.category' %}</label>
-          {{ form.category }}
-          {{ form.category.errors }}
-        </div>
-        <div class="row g-3 mb-3">
-          <div class="col-sm-6">
-            <label for="{{ form.default_quantity.id_for_label }}" class="form-label">{% t 'product_detail.default_quantity' %}</label>
-            {{ form.default_quantity }}
-            {{ form.default_quantity.errors }}
+        {% if form.non_field_errors %}<div class="text-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% include "shopping_list/_catalogue_form_field.html" with field=form.product_name %}
+        {% include "shopping_list/_catalogue_form_field.html" with field=form.category %}
+        <div class="catalogue-form-row">
+          <div>
+            {% include "shopping_list/_catalogue_form_field.html" with field=form.default_quantity %}
           </div>
-          <div class="col-sm-6">
-            <label for="{{ form.default_unit.id_for_label }}" class="form-label">{% t 'product_detail.default_unit' %}</label>
-            {{ form.default_unit }}
-            {{ form.default_unit.errors }}
+          <div>
+            {% include "shopping_list/_catalogue_form_field.html" with field=form.default_unit %}
           </div>
         </div>
-        <div class="mb-3">
-          <label for="{{ form.default_shop.id_for_label }}" class="form-label">{% t 'product_detail.default_shop' %}</label>
-          {{ form.default_shop }}
-          {{ form.default_shop.errors }}
-        </div>
-        <div class="mb-3">
-          <label for="{{ form.notes.id_for_label }}" class="form-label">{% t 'product_detail.notes' %}</label>
-          {{ form.notes }}
-          {{ form.notes.errors }}
-        </div>
+        {% include "shopping_list/_catalogue_form_field.html" with field=form.default_shop %}
+        {% include "shopping_list/_catalogue_form_field.html" with field=form.notes %}
       </form>
-      <div class="d-flex flex-wrap gap-2">
+      <div class="catalogue-form-actions">
         <button type="submit" form="product-detail-form" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_product' %}">{% t 'product_detail.save' %}</button>
         <a href="{% url 'product_list' family_slug=request.family.slug %}" class="btn btn-secondary icon-tooltip tooltip-start" title="{% t 'tooltip.cancel_product' %}">{% t 'product_detail.cancel' %}</a>
         <form method="get" action="{% url 'product_delete' family_slug=request.family.slug slug=product.slug %}">

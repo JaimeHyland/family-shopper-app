@@ -3,19 +3,33 @@
 
 {% block content %}
 
-<div class="shop detail">
-    <form method="post" action="" class="w-100">
+<div class="container py-3 catalogue-detail-page">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <h1 class="h3 mb-3">{{ shop.shop_name }}</h1>
+      {% if request.family_membership.is_family_admin %}
+      <form method="post" action="" id="shop-detail-form" class="catalogue-form catalogue-detail-form">
         {% csrf_token %}
         {% if form.non_field_errors %}<div class="text-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
         {% include "shopping_list/_catalogue_form_field.html" with field=form.shop_name %}
         {% include "shopping_list/_catalogue_form_field.html" with field=form.type_of_shop %}
         {% include "shopping_list/_catalogue_form_field.html" with field=form.notes %}
-        <button type="submit" class="btn btn-primary">{% t 'product_detail.save' %}</button>
+      </form>
+      <div class="catalogue-form-actions">
+        <button type="submit" form="shop-detail-form" class="btn btn-primary">{% t 'product_detail.save' %}</button>
         <a href="{% url 'shop_list' family_slug=request.family.slug %}" class="btn btn-secondary">{% t 'product_detail.cancel' %}</a>
-    </form>
-    <form method="get" action="{% url 'shop_delete' family_slug=request.family.slug slug=shop.slug %}" class="w-100 mt-2">
-        <button type="submit" class="btn btn-danger">{% t 'product_detail.delete' %}</button>
-    </form>
+        <form method="get" action="{% url 'shop_delete' family_slug=request.family.slug slug=shop.slug %}">
+          <button type="submit" class="btn btn-danger">{% t 'product_detail.delete' %}</button>
+        </form>
+      </div>
+      {% else %}
+      <dl>
+        <dt>{{ form.type_of_shop.label }}</dt><dd>{{ shop.get_type_of_shop_display }}</dd>
+        <dt>{% t 'product_detail.notes' %}</dt><dd>{{ shop.notes }}</dd>
+      </dl>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 {% endblock %}

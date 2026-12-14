@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n_json %}
+{% load static i18n_json %}
 
 {% block page_class %}{% endblock %}
 
@@ -93,65 +93,26 @@
 </div>
 
 <!-- Modal to allow user to add product to the product list -->
-<div class="modal fade" id="addProductModal" tabindex="-1" aria-labelledby="addProductModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
+<div class="modal fade" id="addProductModal" tabindex="-1" aria-labelledby="addProductModalLabel" aria-hidden="true" data-reset-form="add-product-form" data-reset-template="add-product-defaults">
+  <div class="modal-dialog modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="addProductModalLabel">Add a new product</h5>
+        <h5 class="modal-title" id="addProductModalLabel">{% t 'catalogue_form.new_product' %}</h5>
         <button type="button" class="btn-close icon-tooltip" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}" title="{% t 'tooltip.close_dialog' %}"></button>
       </div>
       <div class="modal-body">
-        <form id="add-product-form" method="post" action="{% url 'add_product' family_slug=request.family.slug %}">
-          {% csrf_token %}
-          <div class="mb-3">
-            <label for="product_name" class="form-label">Product name</label>
-            <input type="text" class="form-control" id="product_name" name="product_name" placeholder="Enter a product name." required>
-          </div>
-        
-          <div class="mb-3">
-            <label for="category" class="form-label">Category</label>
-            <select class="form-select" id="category" name="category" required>
-              {% for category in categories %}
-                <option value="{{ category.id }}" {% if category.category_name == 'Groceries' %}selected{% endif %}>
-                  {{ category.category_name }}
-                </option>
-              {% endfor %}
-            </select>
-          </div>
-        
-          <div class="mb-3">
-            <label for="default_shop" class="form-label">{% t 'product_detail.default_shop' %}</label>
-            <select class="form-select" id="default_shop" name="default_shop">
-              <option value="">{% t 'product_detail.no_default_shop' %}</option>
-              {% for shop in shops %}
-                <option value="{{ shop.id }}">
-                  {{ shop.shop_name }}
-                </option>
-              {% endfor %}
-            </select>
-          </div>
-        
-          <div class="mb-3">
-            <label for="default_unit" class="form-label">Default unit</label>
-            <input type="text" class="form-control" id="default_unit" name="default_unit" required>
-          </div>
-        
-          <div class="mb-3">
-            <label for="default_quantity" class="form-label">Default quantity</label>
-            <input type="number" class="form-control" id="default_quantity" name="default_quantity" value="1" required>
-          </div>
-
-          <div class="mb-3">
-            <label for="notes" class="form-label">Notes</label>
-            <textarea class="form-control" id="notes" name="notes" placeholder="Enter a note if you want."></textarea>
-          </div>
-        
-          <button type="submit" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_new_product' %}">Add product</button>
+        <form id="add-product-form" method="post" action="{% url 'add_product' family_slug=request.family.slug %}" class="catalogue-form">
+          {% include "shopping_list/_add_product_fields.html" with form=product_form %}
         </form>
       </div>
+      {% include "shopping_list/_catalogue_modal_footer.html" with form_id="add-product-form" submit_key="catalogue_form.add_product" tooltip_key="tooltip.save_new_product" %}
     </div>
   </div>
   
+  <template id="add-product-defaults">
+    {% include "shopping_list/_add_product_fields.html" with form=empty_product_form %}
+  </template>
+
   <!-- Toast for error notification -->
   <div class="toast toast position align-items-center text-bg-danger border-0" role="alert" aria-live="assertive" aria-atomic="true" id="errorToast">
     <div class="d-flex">
@@ -270,6 +231,7 @@
 
 {% block extra_js %}
 {{ block.super }}
+<script src="{% static 'shopping_list/modal_form_reset.js' %}"></script>
 <script>
 window.addEventListener('pageshow', function(event) {
     if (event.persisted) window.location.reload();
