@@ -224,3 +224,10 @@ Workaround:
   before relying on it, since a stray `******` will otherwise only surface
   as a confusing runtime/syntax error later.
 
+## Kanban project
+
+Use [project link] to track Family Shopper work. Before starting a task, look for a matching card and read its acceptance criteria.
+
+When reporting progress, distinguish changes that are uncommitted, committed locally, pushed, or verified on the live test site. Use Git history to support the update and the card’s acceptance criteria to decide whether the work is done.
+
+Follow the agreed permissions for board updates. If access is missing, report the proposed update and continue with the repository work.
