@@ -2,7 +2,6 @@ from django import forms
 from .models import Product, Shop, Category, FamilyMembership
 from .templatetags.i18n_json import t
 from django.core.exceptions import ValidationError
-from django_summernote.widgets import SummernoteWidget
 
 
 class ProductForm(forms.ModelForm):
@@ -17,7 +16,7 @@ class ProductForm(forms.ModelForm):
             'notes',
         ]
         widgets = {
-            'notes': SummernoteWidget(),
+            'notes': forms.Textarea(attrs={'class': 'form-control'}),
         }
 
     def __init__(self, *args, family=None, **kwargs):
@@ -71,7 +70,7 @@ class ShopForm(forms.ModelForm):
         model = Shop
         fields = ['shop_name', 'type_of_shop', 'notes',]
         widgets = {
-            'notes': SummernoteWidget(),
+            'notes': forms.Textarea(attrs={'class': 'form-control'}),
         }
 
     def __init__(self, *args, family=None, **kwargs):
@@ -112,7 +111,7 @@ class CategoryForm(forms.ModelForm):
         model = Category
         fields = ['category_name', 'notes',]
         widgets = {
-            'notes': SummernoteWidget(),
+            'notes': forms.Textarea(attrs={'class': 'form-control'}),
         }
 
     def __init__(self, *args, family=None, **kwargs):

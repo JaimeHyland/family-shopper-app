@@ -868,19 +868,6 @@ socket.onerror = function(error) {
 }
 {% endif %}
 
-//  Summernote for modals
-$('#addProductModal').on('shown.bs.modal', function () {
-    $('#notes').summernote({
-        height: 100,  // Height of  editor
-        toolbar: [
-            ['style', ['style']],
-            ['font', ['bold', 'italic', 'underline', 'clear']],
-            ['para', ['ul', 'ol', 'paragraph']],
-            ['insert', ['link', 'picture']],
-            ['view', ['fullscreen', 'codeview']],
-        ]
-    });
-});
 </script>
 </body>
 </html>

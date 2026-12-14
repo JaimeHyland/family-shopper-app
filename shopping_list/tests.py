@@ -158,6 +158,33 @@ class ProductDetailLayoutTests(TwoFamilyTestCase):
         self.assertNotContains(response, self.url_a("product_delete", slug=self.product_a.slug))
 
 
+class CatalogueDetailLayoutTests(TwoFamilyTestCase):
+    def setUp(self):
+        super().setUp()
+        self.cases = (
+            ("shop", self.shop_a, "shop_name", ("shop_name", "type_of_shop", "notes")),
+            ("category", self.category_a, "category_name", ("category_name", "notes")),
+        )
+
+    def test_info_links_identify_each_record_for_admins_and_members(self):
+        for kind, record, name_field, _ in self.cases:
+            other = (Shop if kind == "shop" else Category).objects.create(
+                **{name_field: f"Second {kind}"},
+                family=self.family_a, creator=self.admin_a,
+                **({"type_of_shop": 1} if kind == "shop" else {}),
+            )
+            for user in (self.admin_a, self.member_a):
+                self.client.force_login(user)
+                with self.subTest(user=user, kind=kind):
+                    response = self.client.get(self.url_a(f"{kind}_list"))
+                    for item in (record, other):
+                        self.assertContains(
+                            response,
+                            f'<a href="{self.url_a(f"{kind}_detail", slug=item.slug)}" '
+                            'class="product-info-link px-3 py-2 icon-tooltip" '
+                            f'aria-label="View details for {kind} {getattr(item, name_field)}"',
+                        )
+
 class OptionalProductShopTests(TwoFamilyTestCase):
     def setUp(self):
         super().setUp()
@@ -692,6 +719,42 @@ class CatalogueFormFeedbackTests(TwoFamilyTestCase):
                 if kind == "shop":
                     self.assertEqual(existing.type_of_shop, 2)
 
+
+class CataloguePlainNotesTests(TwoFamilyTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin_a)
+
+    def test_existing_markup_is_literal_and_survives_each_edit(self):
+        stored = "<p>Existing <strong>note</strong> & detail</p>"
+        for kind, record, data in (
+            ("product", self.product_a, {
+                "product_name": self.product_a.product_name,
+                "category": self.category_a.pk,
+                "default_quantity": 1, "default_unit": "item",
+                "default_shop": self.shop_a.pk,
+            }),
+            ("shop", self.shop_a, {
+                "shop_name": self.shop_a.shop_name, "type_of_shop": 1,
+            }),
+            ("category", self.category_a, {
+                "category_name": self.category_a.category_name,
+            }),
+        ):
+            with self.subTest(kind=kind):
+                record.notes = stored
+                record.save()
+                url = self.url_a(f"{kind}_detail", slug=record.slug)
+                response = self.client.get(url)
+                self.assertContains(
+                    response, str(response.context["form"]["notes"]), html=True,
+                )
+                self.assertContains(response, escape(stored))
+                self.assertNotContains(response, "/summernote/editor/")
+                saved = self.client.post(url, {**data, "notes": stored})
+                self.assertRedirects(saved, self.url_a(f"{kind}_list"))
+                record.refresh_from_db()
+                self.assertEqual(record.notes, stored)
 
 class ShopAddDialogTests(TwoFamilyTestCase):
     def setUp(self):

@@ -16,13 +16,12 @@
       <div class="row">
         <ul class="list-group list-group-flush mx-lg-3">
           {% for shop in shop_list %}
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center">
-              <span>
-                <a class="link-success link-opacity-30-hover link-underline-opacity-10 mx-3"
-                  href="{% url 'shop_detail' family_slug=request.family.slug slug=shop.slug %}">{{ shop.shop_name }}</a>
-              </span>
-            </div>
+          <li class="list-group-item d-flex align-items-center p-0">
+            <a href="{% url 'shop_detail' family_slug=request.family.slug slug=shop.slug %}" class="product-info-link px-3 py-2 icon-tooltip" aria-label="{% t 'tooltip.shop_details_for' name=shop.shop_name %}" title="{% t 'tooltip.shop_details_for' name=shop.shop_name %}">
+              <i class="fas fa-info-circle" aria-hidden="true"></i>
+            </a>
+            <a class="link-success flex-grow-1 px-3 py-2"
+              href="{% url 'shop_detail' family_slug=request.family.slug slug=shop.slug %}">{{ shop.shop_name }}</a>
           </li>
           {% endfor %}
         </ul>

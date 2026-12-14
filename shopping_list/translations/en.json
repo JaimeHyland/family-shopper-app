@@ -76,6 +76,8 @@
   "shopping_list.create_variant": "Create a variant",
   "tooltip.product_details": "View or edit this product's details.",
   "tooltip.product_details_for": "View details for {name}",
+  "tooltip.shop_details_for": "View details for shop {name}",
+  "tooltip.category_details_for": "View details for category {name}",
   "tooltip.open_add_category": "Open the form for a new category.",
   "tooltip.save_new_category": "Add this category.",
   "tooltip.open_add_shop": "Open the form for a new shop.",
