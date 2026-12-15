@@ -411,6 +411,8 @@ class Shop(models.Model):
         related_name="shops",
     )
     notes = models.TextField(null=True, blank=True)
+    address = models.CharField(max_length=255, blank=True, default="")
+    starter_branch_key = models.CharField(max_length=64, null=True, blank=True)
     type_of_shop = models.IntegerField(choices=TYPES_OF_SHOP)
     current = models.BooleanField(default=True)
 
@@ -418,6 +420,10 @@ class Shop(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=['family', 'slug'], name='unique_shop_slug_per_family',
+            ),
+            models.UniqueConstraint(
+                fields=['family', 'starter_branch_key'],
+                name='unique_starter_branch_per_family',
             ),
         ]
 
