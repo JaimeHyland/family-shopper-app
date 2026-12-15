@@ -25,6 +25,10 @@ class Family(models.Model):
         editable=False,
     )
     date_created = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, editable=False, related_name="families_created",
+    )
     # Whether this Family was founded through solo registration (an
     # individual using the app alone) rather than family-admin
     # registration. Persisted explicitly because it cannot be inferred

@@ -48,8 +48,13 @@ class UserAdmin(DjangoUserAdmin):
 
 class FamilyAdmin(admin.ModelAdmin):
     list_display = ('name', 'is_solo', 'public_id', 'date_created')
-    readonly_fields = ('public_id', 'date_created')
+    readonly_fields = ('public_id', 'date_created', 'created_by')
     search_fields = ('name',)
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
 
 
 class FamilyMembershipAdmin(admin.ModelAdmin):

@@ -277,6 +277,7 @@ def complete_family_admin_registration_for_new_user(
             username=username, email=pending.email, password=password,
         )
         family = Family.objects.create(
+            created_by=user,
             # Solo registrations never collect a family name (see
             # SoloRegistrationRequestView.get_family_name): the family is
             # simply named after the applicant's own display name instead
@@ -356,6 +357,7 @@ def complete_family_admin_registration_for_existing_user(
             )
 
         family = Family.objects.create(
+            created_by=user,
             # Mirrors the new-user path: a solo request never collected a
             # family name, so it defaults to this already-existing user's
             # own display name instead -- never their Django username,
