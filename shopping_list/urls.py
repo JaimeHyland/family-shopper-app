@@ -1,5 +1,5 @@
 from . import catalogue_views, family_login_views, invitation_views, views
-from .seed_views import SeedListView
+from .seed_views import CategorySeedListView, SeedListView
 from django.urls import path
 
 
@@ -22,6 +22,7 @@ urlpatterns = [
     path('shops/<slug:slug>/delete/', views.ShopDeleteView.as_view(), name='shop_delete'), # noqa
     path('add-shop/', catalogue_views.AddShopView.as_view(), name='add_shop'),
     path('categories/', views.CategoryListView.as_view(), name='category_list'), # noqa
+    path('category-seed-list/', CategorySeedListView.as_view(), name='category_seed_list'),
     path('categories/<slug:slug>/', catalogue_views.CategoryView.as_view(), name='category_detail'), # noqa
     path('categories/<slug:slug>/delete/', views.CategoryDeleteView.as_view(), name='category_delete'), # noqa
     path('add-category/', catalogue_views.AddCategoryView.as_view(), name='add_category'), # noqa

@@ -279,6 +279,11 @@ span.in-basket-text a {
     overflow-wrap: anywhere;
 }
 
+#category-list-form .link-success {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 body > .footer {
     padding-top: 1rem;
     padding-bottom: calc(1rem + var(--shopping-list-actions-height, 0px));
@@ -313,7 +318,8 @@ body > .footer {
 }
 
 .shopping-list-page #shopping-list-form,
-#product-list-content {
+#product-list-content,
+#category-list-content {
     padding-bottom: calc(var(--shopping-list-actions-height, 16rem) + 1rem);
 }
 

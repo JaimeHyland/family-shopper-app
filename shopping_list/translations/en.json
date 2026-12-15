@@ -1,4 +1,13 @@
 {
+  "category_seed.use_seed": "Use a seed list",
+  "category_seed.choose_collection": "Choose a seed list",
+  "category_seed.choose_categories": "Choose categories",
+  "category_seed.already_added": "Already added",
+  "category_seed.add_selected": "Add selected categories",
+  "category_seed.cancel": "Cancel",
+  "category_seed.permission": "Ask a family admin for permission to add categories.",
+  "category_seed.invalid_selection": "Choose categories from this seed list.",
+  "category_seed.added": "Categories added: {count}.",
   "auth.already_signed_in": "You're already signed in.",
   "account.confirm_email_address": "Please confirm your email address:",
   "identity.member": "Member",

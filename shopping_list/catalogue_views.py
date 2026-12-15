@@ -10,6 +10,7 @@ from utilities.utils import has_family_permission, is_family_admin
 
 from .forms import CategoryForm, ShopForm
 from .models import Category, Shop
+from .seed_lists import load_seed_lists
 from .views import FamilyMembershipRequiredMixin
 
 
@@ -125,5 +126,7 @@ class AddCategoryView(FamilyMembershipRequiredMixin, View):
                 ),
                 'form': form,
                 'empty_category_form': CategoryForm(family=request.family),
+                'seed_collections': load_seed_lists(),
+                'can_import_categories': has_family_permission(request, 'can_add_catalogue'),
             },
         )

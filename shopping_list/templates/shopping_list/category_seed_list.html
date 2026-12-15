@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n_json %}
+
+{% block content %}
+<div class="col-12 mt-3 catalogue-list-container">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <h3 class="mx-3">{% t 'category_seed.choose_categories' %}</h3>
+      <h4 class="mx-3">{{ seed.name }}</h4>
+      <form method="post" class="catalogue-form mx-3">
+        {% csrf_token %}
+        <input type="hidden" name="seed" value="{{ seed_id }}">
+        {% if form.errors %}
+        <div class="alert alert-danger" role="alert">{{ form.errors }}</div>
+        {% endif %}
+        {% for category in categories %}
+        <div class="form-check mb-2">
+          <input type="checkbox" class="form-check-input" id="seed-category-{{ forloop.counter }}" name="categories" value="{{ category.name }}"{% if category.existing %} disabled{% elif category.name in selected_names %} checked{% endif %}>
+          <label class="form-check-label" for="seed-category-{{ forloop.counter }}">{{ category.name }}{% if category.existing %} <span class="text-muted">({% t 'category_seed.already_added' %})</span>{% endif %}</label>
+        </div>
+        {% endfor %}
+        <div class="catalogue-form-actions d-flex flex-wrap gap-2 mt-3">
+          <button type="submit" class="btn btn-primary">{% t 'category_seed.add_selected' %}</button>
+          <a href="{% url 'category_list' family_slug=request.family.slug %}" class="btn btn-secondary">{% t 'category_seed.cancel' %}</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

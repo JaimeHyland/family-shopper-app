@@ -35,6 +35,7 @@ NAVIGATION_SECTIONS = {
     "add_product": "product_list",
     "seed_lists": "product_list",
     "category_list": "category_list",
+    "category_seed_list": "category_list",
     "category_detail": "category_list",
     "category_delete": "category_list",
     "add_category": "category_list",

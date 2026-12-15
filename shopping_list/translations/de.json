@@ -1,4 +1,13 @@
 {
+  "category_seed.use_seed": "Startliste verwenden",
+  "category_seed.choose_collection": "Startliste auswählen",
+  "category_seed.choose_categories": "Kategorien auswählen",
+  "category_seed.already_added": "Bereits hinzugefügt",
+  "category_seed.add_selected": "Ausgewählte Kategorien hinzufügen",
+  "category_seed.cancel": "Abbrechen",
+  "category_seed.permission": "Bitte einen Familienadministrator um Erlaubnis, Kategorien hinzuzufügen.",
+  "category_seed.invalid_selection": "Wähle Kategorien aus dieser Startliste.",
+  "category_seed.added": "Hinzugefügte Kategorien: {count}.",
   "auth.already_signed_in": "Du bist bereits angemeldet.",
   "account.confirm_email_address": "Bitte bestätige deine E-Mail-Adresse:",
   "identity.member": "Mitglied",

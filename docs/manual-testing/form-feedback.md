@@ -107,6 +107,24 @@ footer button's label wraps, to check that the reserved space follows its height
 Repeat with German and Spanish, including wrapped footer text at a narrow width.
 The Shops starter picker remains deferred; no new shop-import action is added.
 
+### Categories seed-list picker
+
+1. As a family administrator or a member allowed to add catalogue entries, open
+   Categories at desktop width and at 360 × 800 without emulator pinch zoom.
+   Add a category stays below the title. Use a seed list stays at the viewport
+   bottom; scroll a long list until its last category is fully above the button.
+2. Open Use a seed list. Check that the dialog offers the same three readable
+   collection titles as Products. Cancel the dialog without changing anything.
+3. Open each collection. Its page lists each category once with a labelled,
+   initially unchecked checkbox, and no products. Existing current categories in
+   this family say Already added and cannot be selected.
+4. Check two available categories and choose Cancel. No records are added.
+   Reopen, select them and choose Add selected categories. Categories reopens
+   with only those additions; no products are created. Repeating the submission
+   creates no duplicates and leaves existing notes and other families unchanged.
+5. Repeat in German and Spanish, including a wrapping footer label. A member
+   without catalogue-add permission cannot open or submit the import page.
+
 Repeat these checks for both entities:
 
 1. Open Add. Shops still defaults to Supermarket; no errors appear initially.

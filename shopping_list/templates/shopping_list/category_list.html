@@ -3,7 +3,7 @@
 
 {% block content %}
 
-<div class="col-12 mt-3 catalogue-list-container">
+<div id="category-list-content" class="col-12 mt-3 catalogue-list-container">
   <div class="row justify-content-center">
     <div class="col-lg-8">
       <div class="row">
@@ -34,6 +34,42 @@
     </div>
   </div>
 </div>
+<div class="shopping-list-fixed-actions">
+  <div class="col-12">
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+        <div class="shopping-list-fixed-actions-inner mx-3">
+          {% if can_import_categories %}
+          <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#categorySeedModal">{% t 'category_seed.use_seed' %}</button>
+          {% else %}
+          <span class="icon-tooltip tooltip-start" tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'category_seed.permission' %}" title="{% t 'category_seed.permission' %}"><button type="button" class="btn btn-outline-primary" disabled>{% t 'category_seed.use_seed' %}</button></span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="categorySeedModal" tabindex="-1" aria-labelledby="categorySeedModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="categorySeedModalLabel">{% t 'category_seed.choose_collection' %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+      </div>
+      <div class="modal-body">
+        <div class="list-group">
+          {% for collection_id, collection in seed_collections.items %}
+          <a class="list-group-item list-group-item-action" href="{% url 'category_seed_list' family_slug=request.family.slug %}?seed={{ collection_id|urlencode }}">{{ collection.name }}</a>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'category_seed.cancel' %}</button>
+      </div>
+    </div>
+  </div>
+</div>
 <!-- Modal to allow user to add category to the category list -->
 
 <div class="modal fade" id="addCategoryModal" tabindex="-1" aria-labelledby="addCategoryModalLabel" aria-hidden="true" data-reset-form="add-category-form" data-reset-template="add-category-defaults">
@@ -60,6 +96,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'shopping_list/fixed_actions.js' %}"></script>
 <script src="{% static 'shopping_list/modal_form_reset.js' %}"></script>
 {% include "shopping_list/_catalogue_modal_errors.html" with modal_id="addCategoryModal" %}
 {% endblock %}

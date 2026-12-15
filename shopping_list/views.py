@@ -13,6 +13,7 @@ from .forms import (
     CategoryForm, MembershipPermissionsForm, ProductForm, ShopForm,
 )
 from .navigation import NAVIGATION_FAMILY_SESSION_KEY
+from .seed_lists import load_seed_lists
 from .templatetags.custom_filters import member_display_name
 from utilities.utils import (
     can_close_shopping_list, is_family_admin, has_family_permission,
@@ -1424,6 +1425,8 @@ class CategoryListView(FamilyMembershipRequiredMixin, View):
                 'category_list': categoryList,
                 'form': form,
                 'empty_category_form': form,
+                'seed_collections': load_seed_lists(),
+                'can_import_categories': has_family_permission(request, 'can_add_catalogue'),
             }
         )
 
