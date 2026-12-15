@@ -11,7 +11,6 @@
 <div class="container">
     <h1>Register your own account</h1>
     <p>Enter your name and your email address. We'll email you a link to finish setting up your account. Your shopping list will belong to you alone.</p> {# noqa #}
-    {% include "_messages.html" %}
     <form method="post" action="{% url 'solo_registration_request' %}">
         {% csrf_token %}
         {{ form.non_field_errors }}
@@ -25,6 +24,7 @@
             {{ form.email }}
             {{ form.email.errors }}
         </div>
+        {% include "registration/_existing_account_help.html" %}
         <button type="submit" class="btn btn-primary">Register my account</button>
     </form>
 </div>

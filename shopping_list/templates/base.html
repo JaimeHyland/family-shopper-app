@@ -155,8 +155,13 @@
     </div>
     {% endif %}
 
+    {% consume_sign_in_confirmation request as show_sign_in_confirmation %}
+    {% if show_sign_in_confirmation or messages %}
+    {% include "_notification_modal.html" %}
+    {% endif %}
+
     <!-- Footer -->
-    <footer class="footer mt-auto py-3 dark-bg">
+    <footer class="footer mt-auto dark-bg">
         <p class="m-0 text-center text-white">Made by Jaime Hyland, as part of a Code Institute portfolio project</p>
         <p class="m-0 text-center text-white">Follow us: <i class="fab fa-facebook-square ms-3"></i>
             <i class="fab fa-twitter-square ms-3"></i>
@@ -169,6 +174,10 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.1/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-gtEjrD/SeCtmISkJkNUaaKMoLD0//ElJ19smozuHV6z3Iehds+3Ulb9Bn9Plx0x4" crossorigin="anonymous">
     </script>
+
+    {% if show_sign_in_confirmation or messages %}
+    <script src="{% static 'shopping_list/notification_modal.js' %}" defer></script>
+    {% endif %}
 
 <!-- Include jQuery -->
 <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>

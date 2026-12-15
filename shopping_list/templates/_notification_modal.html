@@ -1,0 +1,23 @@
+{% load i18n_json custom_filters %}
+<div class="modal fade" id="notificationModal" tabindex="-1" aria-labelledby="notificationModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-body">
+        <h2 id="notificationModalLabel" class="h5">{% t "notifications.title" %}</h2>
+        {% if show_sign_in_confirmation %}
+        <p>{% t "auth.signed_in" %}</p>
+        {% sign_in_memberships request as login_memberships %}
+        {% for membership in login_memberships %}
+        <p>{% t "auth.signed_in_membership" family_name=membership.family.name display_name=membership.display_name %}</p>
+        {% endfor %}
+        {% endif %}
+        {% for message in messages %}
+        <p{% if message.level == DEFAULT_MESSAGE_LEVELS.ERROR %} role="alert"{% endif %}>{{ message }}</p>
+        {% endfor %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">{% t "auth.sign_in_ok" %}</button>
+      </div>
+    </div>
+  </div>
+</div>

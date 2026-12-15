@@ -3,9 +3,6 @@
 
 {% block content %}
 <div class="container py-3">
-  {% for message in messages %}
-  <div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>
-  {% endfor %}
   <h1 class="h3">Product catalogue starters</h1>
   <p>Choose an English-language starting point for {{ request.family.name }}'s
     product catalogue. These are suggestions: select only what you need.</p>

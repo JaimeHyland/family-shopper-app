@@ -2,11 +2,6 @@
 
 {% block content %}
 <div class="container py-3">
-  {% if messages %}
-  {% for message in messages %}
-  <div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>
-  {% endfor %}
-  {% endif %}
 
   <h1 class="h3">Invite a member to {{ request.family.name }}</h1>
 

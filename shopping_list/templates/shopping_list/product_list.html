@@ -5,44 +5,33 @@
 
 {% block content %}
 
-<div class="product-list-page">
+<div class="product-list-page" id="product-list-content">
 <form id="shopping-list-form" method="post" action="{% url 'shopping_list' family_slug=request.family.slug %}" hidden>
   {% csrf_token %}
   <input type="hidden" id="item-id" name="item_id">
   <input type="hidden" id="action-type" name="action">
 </form>
 {% include "shopping_list/_final_unit_modal.html" %}
-<div class="col-12 mt-3">
+<div class="col-12 mt-3 catalogue-list-container">
   <div class="row justify-content-center">
     <div class="col-lg-8">
-      {% for message in messages %}
-      <div class="alert alert-{{ message.tags }} mx-3" role="status">{{ message }}</div>
-      {% endfor %}
       <div class="row">
         <div class="col-12 d-flex flex-wrap align-items-center justify-content-between mb-2">
-          <div class="d-flex align-items-center gap-2 mx-3 mb-2">
-            {% if request.family_membership.is_family_admin %}
-            <button type="button" class="btn btn-primary product-list-primary-action icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_product' %}" data-bs-toggle="modal" data-bs-target="#addProductModal">Add a new product</button>
-            {% else %}
-            <span class="icon-tooltip tooltip-start" tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'tooltip.admin_add_product' %}" title="{% t 'tooltip.admin_add_product' %}"><button type="button" class="btn btn-close-white" disabled>Ask a family admin to add a new product</button></span>
-            {% endif %}
-            <a href="{% url 'seed_lists' family_slug=request.family.slug %}" class="btn btn-outline-primary icon-tooltip tooltip-start" title="{% t 'tooltip.seed_lists' %}">Use a seed list</a>
-            <h3 class="mb-0">Products</h3>
-          </div>
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mx-3 mb-2">
+          <h3 class="mx-3 mb-2">Products</h3>
+          <div class="shopping-list-toolbar d-flex align-items-start justify-content-center gap-1 mx-3 mb-2">
             <form method="get" action="{% url 'product_list' family_slug=request.family.slug %}" class="shopping-list-group-by d-flex align-items-center mb-0">
               <label for="product-group-by-select" class="mb-0">Group by:</label>
               <select id="product-group-by-select" name="group_by" onchange="this.form.submit()">
                 <option value="none" {% if group_by == 'none' %}selected{% endif %}>No grouping</option>
                 <option value="category" {% if group_by == 'category' %}selected{% endif %}>Category</option>
-                <option value="category_shop" {% if group_by == 'category_shop' %}selected{% endif %}>Category, then shop</option>
+                <option value="category_shop" aria-label="Category, then shop" {% if group_by == 'category_shop' %}selected{% endif %}>Category → shop</option>
                 <option value="shop" {% if group_by == 'shop' %}selected{% endif %}>Shop</option>
-                <option value="shop_category" {% if group_by == 'shop_category' %}selected{% endif %}>Shop, then category</option>
+                <option value="shop_category" aria-label="Shop, then category" {% if group_by == 'shop_category' %}selected{% endif %}>Shop → category</option>
               </select>
             </form>
-            <div class="d-flex align-items-center gap-1">
+            <div class="d-flex flex-column align-items-start gap-1">
               <button type="button" class="btn btn-outline-secondary btn-sm shopping-list-header-control icon-tooltip tooltip-start{% if filter_state.categories or filter_state.shops %} shopping-list-filter-active{% endif %}" title="{% t 'tooltip.show_filters' %}" data-bs-toggle="modal" data-bs-target="#productFilterModal">
-                Filter{% if filter_state.categories or filter_state.shops %} (active){% endif %}
+                <span class="shopping-list-filter-label">Filter{% if filter_state.categories or filter_state.shops %} (active){% endif %}</span>
               </button>
               {% if filter_state.categories or filter_state.shops %}
               <a class="btn btn-link btn-sm icon-tooltip tooltip-start" title="{% t 'tooltip.clear_filters' %}" href="{% url 'product_list' family_slug=request.family.slug %}?filter_applied=1">Remove filter</a>
@@ -50,6 +39,13 @@
             </div>
           </div>
         </div>
+      </div>
+      <div class="catalogue-list-header mx-3 mb-2">
+        {% if request.family_membership.is_family_admin %}
+        <button type="button" class="btn btn-primary product-list-primary-action icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_product' %}" data-bs-toggle="modal" data-bs-target="#addProductModal">Add a new product</button>
+        {% else %}
+        <span class="icon-tooltip tooltip-start" tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'tooltip.admin_add_product' %}" title="{% t 'tooltip.admin_add_product' %}"><button type="button" class="btn btn-primary product-list-primary-action" disabled>Ask a family admin to add a new product</button></span>
+        {% endif %}
       </div>
       <div class="row">
         {% if grouped_products is not None %}
@@ -79,6 +75,18 @@
             {% endfor %}
           </ul>
         {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="shopping-list-fixed-actions">
+  <div class="col-12">
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+        <div class="shopping-list-fixed-actions-inner mx-3">
+          <a href="{% url 'seed_lists' family_slug=request.family.slug %}" class="btn btn-outline-primary icon-tooltip tooltip-start" title="{% t 'tooltip.seed_lists' %}">Use a seed list</a>
+        </div>
       </div>
     </div>
   </div>
@@ -231,6 +239,7 @@
 
 {% block extra_js %}
 {{ block.super }}
+<script src="{% static 'shopping_list/fixed_actions.js' %}"></script>
 <script src="{% static 'shopping_list/modal_form_reset.js' %}"></script>
 <script>
 window.addEventListener('pageshow', function(event) {

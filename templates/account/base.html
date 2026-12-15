@@ -1,44 +1,11 @@
-{% load i18n static %}
-<!DOCTYPE html>
-<html>
-  <head>
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block head_title %}{% endblock head_title %}</title>
-    <link rel="stylesheet" href="{% static 'shopping_list/styles.css' %}">
-    {% block extra_head %}
-    {% endblock extra_head %}
-  </head>
-  <body class="standalone-account">
-    {% block body %}
+{% extends "base.html" %}
 
-    {% if messages %}
-    <div>
-      <strong>{% trans "Messages:" %}</strong>
-      <ul>
-        {% for message in messages %}
-        <li>{{message}}</li>
-        {% endfor %}
-      </ul>
-    </div>
-    {% endif %}
+{% block extra_css %}
+{{ block.super }}
+{% block extra_head %}{% endblock %}
+{% endblock %}
 
-    <div>
-      <strong>{% trans "Menu:" %}</strong>
-      <ul>
-        {% if user.is_authenticated %}
-        <li><a href="{% url 'account_email' %}">{% trans "Change Email" %}</a></li>
-        <li><a href="{% url 'account_logout' %}">{% trans "Log out" %}</a></li>
-        {% else %}
-        <li><a href="{% url 'account_login' %}">{% trans "Log in" %}</a></li>
-        <li><a href="{% url 'registration_start' %}">{% trans "Register" %}</a></li>
-        {% endif %}
-      </ul>
-    </div>
-    {% block content %}
-    {% endblock content %}
-    {% endblock body %}
-    {% block extra_body %}
-    {% endblock extra_body %}
-  </body>
-</html>
+{% block extra_js %}
+{{ block.super }}
+{% block extra_body %}{% endblock %}
+{% endblock %}

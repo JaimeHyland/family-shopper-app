@@ -143,6 +143,17 @@ class _RegistrationRequestView(AuthenticatedRedirectMixin, View):
         form = self.form_class(request.POST)
         if form.is_valid():
             request.session.pop("registration_contact", None)
+            try:
+                existing_user = find_existing_user_for_email(form.cleaned_data["email"])
+                email_registered = existing_user is not None
+            except AmbiguousEmailOwnershipError:
+                email_registered = True
+            if email_registered:
+                form.add_error("email", t("registration.email_registered"))
+                return render(request, self.template_name, {
+                    "form": form,
+                    "email_registered": True,
+                })
             result = request_family_admin_registration(
                 family_name=self.get_family_name(form),
                 email=form.cleaned_data["email"],
@@ -169,8 +180,7 @@ class _RegistrationRequestView(AuthenticatedRedirectMixin, View):
                     return render(request, self.template_name, {
                         "form": form,
                     })
-            # Same generic outcome regardless of cooldown/existing-account/
-            # brand-new-request -- never discloses which case applied.
+            # Keep the same outcome during the resend cooldown.
             request.session["registration_contact"] = {
                 "name": self.get_display_name(form),
                 "email": form.cleaned_data["email"],

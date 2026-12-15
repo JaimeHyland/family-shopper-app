@@ -1,4 +1,11 @@
 {
+  "auth.already_signed_in": "Ya has iniciado sesión.",
+  "account.confirm_email_address": "Confirma tu dirección de correo electrónico:",
+  "identity.member": "Miembro",
+  "notifications.title": "Notificación",
+  "auth.signed_in": "Has iniciado sesión.",
+  "auth.signed_in_membership": "Has iniciado sesión como miembro de la familia {family_name}, donde te conocen como {display_name}.",
+  "auth.sign_in_ok": "OK",
   "nav.shopping_list": "Lista de la compra",
   "nav.products": "Productos",
   "nav.categories": "Categorías",

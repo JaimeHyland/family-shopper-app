@@ -25,3 +25,22 @@
 7. Check the header and account pages in English, German and Spanish.
 8. At desktop width, check the normal navigation remains visible. On a
    short phone screen, check all menu items can be reached by scrolling.
+
+## Sign-in confirmation
+
+1. Sign in by email in EN, DE and ES. On the destination page, one modal
+   confirms sign-in and names the current family and the user's name within
+   that family, never the internal member identifier. With no family selected,
+   the chooser confirmation lists each membership and its matching name.
+   No sign-in success banner appears behind it. OK initially has focus.
+2. Dismiss with OK, then repeat a fresh login and dismiss with Escape.
+   Focus moves to the page heading (or main content if there is no heading).
+3. Refresh: the modal does not reopen. Repeat with a user who has multiple
+   families: the confirmation appears on the chooser without changing
+   the destination.
+4. Submit an incorrect password: the usual error remains and no success
+   modal appears.
+5. Trigger a page-level success, warning or error (for example a failed
+   registration-email send). Feedback appears once inside the same modal,
+   never as a banner. Field validation stays beside the fields. Check
+   account pages as well as family pages.

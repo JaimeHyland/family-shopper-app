@@ -1,4 +1,11 @@
 {
+  "auth.already_signed_in": "Du bist bereits angemeldet.",
+  "account.confirm_email_address": "Bitte bestätige deine E-Mail-Adresse:",
+  "identity.member": "Mitglied",
+  "notifications.title": "Mitteilung",
+  "auth.signed_in": "Du bist angemeldet.",
+  "auth.signed_in_membership": "Du bist als Mitglied der Familie {family_name} angemeldet, wo du als {display_name} bekannt bist.",
+  "auth.sign_in_ok": "OK",
   "nav.shopping_list": "Einkaufsliste",
   "nav.products": "Produkte",
   "nav.categories": "Kategorien",

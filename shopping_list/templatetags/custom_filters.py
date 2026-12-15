@@ -1,8 +1,30 @@
 from django import template
+from django.contrib import messages
 from shopping_list.models import FamilyMembership
+from .i18n_json import t
 
 
 register = template.Library()
+
+
+@register.simple_tag
+def consume_sign_in_confirmation(request):
+    return request.session.pop("show_sign_in_confirmation", False)
+
+
+@register.simple_tag
+def sign_in_memberships(request):
+    membership = getattr(request, "navigation_membership", None)
+    if membership is not None:
+        return [membership]
+    return FamilyMembership.objects.filter(user=request.user).select_related("family")
+
+
+@register.simple_tag
+def notify_already_signed_in(request):
+    messages.info(request, t("auth.already_signed_in"))
+    return ""
+
 
 NAVIGATION_SECTIONS = {
     "shopping_list": "shopping_list",
@@ -51,7 +73,7 @@ def member_display_name(user, family):
     ).first()
     if membership is not None:
         return membership.display_name
-    return getattr(user, "username", None)
+    return user.get_full_name() or t("identity.member")
 
 
 @register.filter

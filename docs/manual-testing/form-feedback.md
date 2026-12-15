@@ -26,6 +26,12 @@
    remains available. Complete registration successfully, then reopen the
    link: it is rejected. Automated tests also check the 30-minute lifetime,
    expired links and completion using an older 64-character token.
+   Use an email not already associated with a development account when
+   checking the password-setting form. If the address belongs to an
+   existing account, a new submission stays on the form, politely explains
+   the address is registered, and offers Log in and Reset password. No
+   verification email is sent. Previously issued links for existing
+   accounts still require login before confirming a new family/account.
 3. After successful solo and family setup, confirm the new family's own
    Shopping List opens, with no shops or starter products created.
 4. Open Products, then "Use a seed list". All three product starters should
@@ -59,8 +65,9 @@ with patch(
 ```
 
 1. Submit valid details on both family and solo registration.
-2. One plain-language error appears above the form. Names and email remain
-   filled in. No SMTP diagnostic appears on the page; the server logs it.
+2. One plain-language error appears in a dismissible notification modal.
+   Names and email remain filled in. No SMTP diagnostic appears on the
+   page; the server logs it.
 3. Open the registration URL afresh from the address bar (a GET request):
    the queued message is not repeated. Do not refresh/resubmit the failed
    POST, which would legitimately trigger another send attempt and error.
@@ -69,6 +76,36 @@ with patch(
    Do not use real SMTP for this check.
 
 ## Shops and Categories
+
+### Catalogue layout
+
+At desktop and narrow phone widths, open Products, Categories and Shops.
+Each page has its existing Add button directly below its title, with matching
+button styling and spacing. Open and cancel each Add dialog to check its form.
+Products keeps its grouping and filter controls alongside the title, wrapping
+onto another line when necessary, as on Shopping List.
+On both pages, the compact Group by and Filter controls stay together on one
+line at phone widths; verify the active-filter state and its removal link too.
+The controls wrap together below the title when necessary, never separately.
+Two-level grouping uses "Category → shop" and "Shop → category"; the grouping
+behaviour is unchanged. Overlong Filter labels truncate visually with an
+ellipsis while retaining the complete accessible label.
+At Galaxy-sized widths (360–412 CSS pixels), check the whole grouping dropdown,
+Filter button and hamburger menu remain on-screen, including with long category
+and product names. Check the hamburger opens and closes.
+For the 360 × 800 emulator check, start without pinch zoom and hard-reload after
+stylesheet changes. A zoomed visual viewport can be smaller than the dimensions
+shown in the device toolbar, clipping otherwise correctly positioned controls.
+When a filter is active, its removal link sits beneath Filter so the grouping
+dropdown and Filter button can stay on the same line.
+On Products, "Use a seed list" is fixed at the bottom, aligned like the Shopping
+List action footer; follow it to the existing picker. Scroll a long Products
+list to the end and check the whole last row is visible above the footer.
+Also scroll to the very bottom: the ordinary page footer must be fully visible
+above the fixed action bar. Repeat after rotating the viewport and after the
+footer button's label wraps, to check that the reserved space follows its height.
+Repeat with German and Spanish, including wrapped footer text at a narrow width.
+The Shops starter picker remains deferred; no new shop-import action is added.
 
 Repeat these checks for both entities:
 

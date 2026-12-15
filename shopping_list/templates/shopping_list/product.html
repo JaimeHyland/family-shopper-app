@@ -7,9 +7,6 @@
     <div class="col-lg-8">
       <h1 class="h3 mb-3">{{ product.product_name }}</h1>
       {% if request.family_membership.is_family_admin %}
-      {% for message in messages %}
-      <div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>
-      {% endfor %}
       <form method="post" action="" id="product-detail-form" class="catalogue-form product-detail-form">
         {% csrf_token %}
         {% if form.non_field_errors %}<div class="text-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
