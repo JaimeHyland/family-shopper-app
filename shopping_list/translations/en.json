@@ -1,4 +1,6 @@
 {
+  "starter.usual_shop": "Usual shop",
+  "starter.manual_shops": "Other shops",
   "category_seed.use_seed": "Use a seed list",
   "category_seed.choose_collection": "Choose a seed list",
   "category_seed.choose_categories": "Choose categories",

@@ -1,4 +1,6 @@
 {
+  "starter.usual_shop": "Tienda habitual",
+  "starter.manual_shops": "Otras tiendas",
   "category_seed.use_seed": "Usar una lista inicial",
   "category_seed.choose_collection": "Elegir una lista inicial",
   "category_seed.choose_categories": "Elegir categorías",

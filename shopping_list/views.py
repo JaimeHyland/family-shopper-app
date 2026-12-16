@@ -1517,6 +1517,7 @@ class ShopDeleteView(FamilyMembershipRequiredMixin, View):
             },
         )
 
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         slug = self.kwargs.get('slug')
         shop = get_object_or_404(Shop, slug=slug, family=request.family)
@@ -1538,6 +1539,9 @@ class ShopDeleteView(FamilyMembershipRequiredMixin, View):
             product.default_shop_id = new_shop_id
             product.save()
 
+        Category.objects.filter(family=request.family, usual_shop=shop).update(
+            usual_shop=None,
+        )
         shop.current = False
         shop.save()
         return redirect(

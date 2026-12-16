@@ -4,6 +4,32 @@ from .templatetags.i18n_json import t
 from django.core.exceptions import ValidationError
 
 
+def usual_shop_choices(family):
+    from .shop_seed_data import load_shop_collections
+
+    candidates = {
+        candidate.key: candidate
+        for collection in load_shop_collections().values()
+        for candidate in collection["candidates"]
+    }
+    by_identity = {}
+    for candidate in candidates.values():
+        identity = (candidate.name.casefold(), candidate.address.casefold())
+        by_identity.setdefault(identity, []).append(candidate)
+    groups = {}
+    for shop in Shop.objects.filter(family=family, current=True).order_by("shop_name"):
+        candidate = candidates.get(shop.starter_branch_key)
+        if candidate is None and shop.address:
+            matches = by_identity.get((shop.shop_name.casefold(), shop.address.casefold()), [])
+            if len(matches) == 1:
+                candidate = matches[0]
+        group = (f"{candidate.category} — {candidate.chain}" if candidate
+                 else t("starter.manual_shops"))
+        label = f"{shop.shop_name} — {shop.address}" if shop.address else shop.shop_name
+        groups.setdefault(group, []).append((shop.pk, label))
+    return [("", t("product_detail.no_default_shop"))] + list(groups.items())
+
+
 class ProductForm(forms.ModelForm):
     class Meta:
         model = Product
@@ -124,12 +150,12 @@ class ShopForm(forms.ModelForm):
 class CategoryForm(forms.ModelForm):
     class Meta:
         model = Category
-        fields = ['category_name', 'notes',]
+        fields = ['category_name', 'notes', 'usual_shop']
         widgets = {
             'notes': forms.Textarea(attrs={'class': 'form-control'}),
         }
 
-    def __init__(self, *args, family=None, **kwargs):
+    def __init__(self, *args, family=None, include_usual_shop=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.family = family or getattr(self.instance, "family", None)
         if self.family:
@@ -137,6 +163,15 @@ class CategoryForm(forms.ModelForm):
         self.fields["category_name"].label = t("catalogue_form.category_name")
         self.fields["notes"].label = t("product_detail.notes")
         self.fields["category_name"].widget.attrs["class"] = "form-control"
+        if include_usual_shop:
+            self.fields["usual_shop"] = forms.ModelChoiceField(
+                queryset=Shop.objects.filter(family=self.family, current=True),
+                required=False, label=t("starter.usual_shop"),
+                widget=forms.Select(attrs={"class": "form-select"}),
+            )
+            self.fields["usual_shop"].choices = usual_shop_choices(self.family)
+        else:
+            self.fields.pop("usual_shop")
 
     def clean_category_name(self):
         category_name = self.cleaned_data.get("category_name")
