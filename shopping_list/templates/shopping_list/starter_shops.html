@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n_json %}
+{% block content %}
+<div class="container py-3">
+  <h1 class="h3">{% t 'starter.shops_title' %}</h1>
+  <p>{% t 'starter.shops_help' %}</p>
+  {% if wizard %}
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <button type="submit" form="starter-shops-form" name="action" value="back" class="btn btn-outline-secondary">{% t 'starter.back' %}</button>
+    <button type="submit" form="starter-shops-form" name="action" value="skip" class="btn btn-outline-secondary">{% t 'starter.skip_step' %}</button>
+    <button type="submit" form="starter-shops-form" name="action" value="next" class="btn btn-outline-primary">{% t 'starter.next' %}</button>
+  </div>
+  <p>{% t 'starter.navigation_help' %}</p>
+  {% endif %}
+  <form method="get" class="mb-3">
+    <label for="collection">{% t 'starter.collection' %}</label>
+    <select id="collection" name="collection" class="form-select">
+      {% for id, collection in collections.items %}<option value="{{ id }}" {% if id == collection_id %}selected{% endif %}>{{ collection.title }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-outline-primary mt-2">{% t 'starter.show' %}</button>
+  </form>
+  <form method="post" id="starter-shops-form">
+    {% csrf_token %}
+    <input type="hidden" name="collection" value="{{ collection_id }}">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    {% for category, chains in groups.items %}
+    <h2 class="h4">{{ category }}</h2>
+    {% for chain, branches in chains.items %}
+    <fieldset class="mb-3"><legend class="h5">{{ chain }}</legend>
+      {% for candidate, existing in branches %}
+      <div class="form-check">
+        <input type="checkbox" class="form-check-input" name="shops" value="{{ candidate.key }}" id="shop-{{ candidate.key }}" {% if existing %}disabled{% elif candidate.key in selected %}checked{% endif %}>
+        <label class="form-check-label" for="shop-{{ candidate.key }}">{{ candidate.name }} — {{ candidate.address }}{% if existing %} ({% t 'category_seed.already_added' %}){% endif %}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+    {% endfor %}
+    <button type="submit" name="action" value="import" class="btn btn-primary">{% t 'starter.add_shops' %}</button>
+    {% if not wizard %}
+    <a class="btn btn-outline-secondary" href="{% url 'shop_list' family_slug=request.family.slug %}">{% t 'category_seed.cancel' %}</a>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from family_shopping_list.consumers import ShoppingConsumer
 from .models import (
-    Category, Family, FamilyMembership, ListItem, Product, ShoppingList,
+    Category, Family, FamilyMembership, ListItem, Product, Shop, ShoppingList,
 )
 from .seed_lists import get_default_seed_id, import_seed_products, load_seed_lists
 from .tests import (
@@ -580,7 +580,7 @@ class SeedSelectionViewTests(TwoFamilyTestCase):
         )
         self.assertTrue(self.product_inputs(response)["Milk"])
 
-    def test_verified_solo_and_family_setup_redirect_to_the_seed_interface(self):
+    def test_registration_skips_seeds_until_the_picker_is_opened(self):
         from allauth.account.models import EmailAddress
         from django.contrib.auth.models import User
 
@@ -603,25 +603,57 @@ class SeedSelectionViewTests(TwoFamilyTestCase):
                 )
                 self.assertFalse(User.objects.filter(email=email).exists())
                 token = mail.outbox[-1].body.split("verify/")[1].split("/")[0]
-                response = self.client.post(reverse(
-                    "registration_complete", kwargs={"token": token},
-                ), {
-                    "password1": "a-very-strong-password-99",
-                    "password2": "a-very-strong-password-99",
-                    "display_name": "New user",
-                })
+                with patch(
+                    "shopping_list.seed_views.load_seed_lists",
+                    side_effect=ImproperlyConfigured("Starter data unavailable."),
+                ) as loader:
+                    response = self.client.post(reverse(
+                        "registration_complete", kwargs={"token": token},
+                    ), {
+                        "password1": "test-registration-pass-99",
+                        "password2": "test-registration-pass-99",
+                        "display_name": "New user",
+                    })
+                    self.assertRedirects(
+                        response,
+                        reverse("starter_welcome", kwargs={
+                            "family_slug": FamilyMembership.objects.get(
+                                user__email=email,
+                            ).family.slug,
+                        }),
+                        fetch_redirect_response=False,
+                    )
+                    page = self.client.get(response["Location"])
+                    self.assertEqual(page.status_code, 200)
+                    loader.assert_not_called()
                 user = User.objects.get(email=email)
                 self.assertTrue(user.username.startswith("member_"))
                 membership = FamilyMembership.objects.get(user=user)
                 self.assertEqual(membership.role, FamilyMembership.Role.ADMIN)
                 self.assertTrue(EmailAddress.objects.get(user=user).verified)
-                self.assertRedirects(response, reverse("seed_lists", kwargs={
-                    "family_slug": membership.family.slug,
-                }))
+                self.assertEqual(
+                    page.context["request"].family.pk, membership.family.pk,
+                )
+                self.assertFalse(Shop.objects.filter(
+                    family=membership.family,
+                ).exists())
+                self.assertFalse(Product.objects.filter(
+                    family=membership.family,
+                ).exists())
                 self.assertFalse(ListItem.objects.filter(
                     family=membership.family,
                 ).exists())
-                page = self.client.get(response["Location"])
+                self.assertNotIn(
+                    "registration_contact", self.client.session,
+                )
+                picker_url = reverse("seed_lists", kwargs={
+                    "family_slug": membership.family.slug,
+                })
+                catalogue = self.client.get(reverse("product_list", kwargs={
+                    "family_slug": membership.family.slug,
+                }))
+                self.assertContains(catalogue, f'href="{picker_url}"')
+                page = self.client.get(picker_url)
                 self.assertContains(page, "Product catalogue starters")
                 self.assertContains(page, "Back to products")
                 expected_seed_id = {
@@ -631,3 +663,14 @@ class SeedSelectionViewTests(TwoFamilyTestCase):
                 self.assertContains(
                     page, f'<option value="{expected_seed_id}" selected>',
                 )
+                response = self.client.post(picker_url, {
+                    "seed": expected_seed_id, "products": ["Milk"],
+                    "action": "import",
+                })
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(Product.objects.filter(
+                    family=membership.family, product_name="Milk",
+                ).exists())
+                self.assertFalse(Shop.objects.filter(
+                    family=membership.family,
+                ).exists())

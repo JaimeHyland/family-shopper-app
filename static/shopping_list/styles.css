@@ -122,6 +122,40 @@ span.in-basket-text a {
     padding: 0.375rem 0.75rem;
 }
 
+.shopping-list-toolbar {
+    flex: 0 0 auto;
+    max-width: calc(100% - 2rem);
+}
+
+:is(.shopping-list-page, .product-list-page) .shopping-list-toolbar .shopping-list-group-by {
+    min-width: 0;
+    gap: 0.25rem;
+    font-size: 0.6875rem;
+}
+
+:is(.shopping-list-page, .product-list-page) .shopping-list-toolbar :is(.shopping-list-group-by select, .btn.shopping-list-header-control) {
+    min-height: 28px;
+    padding: 0.125rem 0.25rem;
+    font-size: 0.6875rem;
+}
+
+.shopping-list-toolbar .shopping-list-header-control {
+    white-space: nowrap;
+}
+
+.shopping-list-filter-label {
+    display: block;
+    max-width: 5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shopping-list-toolbar .btn-link {
+    padding: 0.125rem 0.25rem;
+    font-size: 0.6875rem;
+}
+
 :is(.shopping-list-page, .product-list-page) .btn.shopping-list-filter-active {
     background: #dcebdd;
     border-color: #527d5e;
@@ -209,7 +243,54 @@ span.in-basket-text a {
     max-width: 100%;
 }
 
+.catalogue-list-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.catalogue-list-header .btn {
+    max-width: 100%;
+}
+
+.catalogue-list-title-row {
+    min-height: 3rem;
+}
+
+.catalogue-list-title-row > h3,
+:is(.shopping-list-page, .product-list-page) .col-12 > h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.product-list-page .row > :is(h4, h5) {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.product-add-form,
+.product-name-text {
+    min-width: 0;
+}
+
+.product-name-text {
+    overflow-wrap: anywhere;
+}
+
+#category-list-form .link-success {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+body > .footer {
+    padding-top: 1rem;
+    padding-bottom: calc(1rem + var(--shopping-list-actions-height, 0px));
+}
+
 .shopping-list-page > .col-12,
+.catalogue-list-container,
 .shopping-list-fixed-actions > .col-12 {
     padding-right: 0.75rem;
     padding-left: 0.75rem;
@@ -236,7 +317,9 @@ span.in-basket-text a {
     width: 100%;
 }
 
-.shopping-list-page #shopping-list-form {
+.shopping-list-page #shopping-list-form,
+#product-list-content,
+#category-list-content {
     padding-bottom: calc(var(--shopping-list-actions-height, 16rem) + 1rem);
 }
 
@@ -542,6 +625,17 @@ span.in-basket-text a {
 @media (max-width: 991.98px) {
     .navbar {
         z-index: 1030;
+    }
+
+    .navbar-brand {
+        flex: 1;
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .navbar-toggler {
+        flex-shrink: 0;
     }
 
     .navbar-collapse {

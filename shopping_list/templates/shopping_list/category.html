@@ -13,6 +13,7 @@
         {% if form.non_field_errors %}<div class="text-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
         {% include "shopping_list/_catalogue_form_field.html" with field=form.category_name %}
         {% include "shopping_list/_catalogue_form_field.html" with field=form.notes %}
+        {% include "shopping_list/_catalogue_form_field.html" with field=form.usual_shop %}
       </form>
       <div class="catalogue-form-actions">
         <button type="submit" form="category-detail-form" class="btn btn-primary">{% t 'product_detail.save' %}</button>
@@ -24,6 +25,7 @@
       {% else %}
       <dl>
         <dt>{% t 'product_detail.notes' %}</dt><dd>{{ category.notes }}</dd>
+        <dt>{% t 'starter.usual_shop' %}</dt><dd>{{ category.usual_shop|default:"—" }}</dd>
       </dl>
       {% endif %}
     </div>

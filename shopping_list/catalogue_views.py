@@ -10,6 +10,7 @@ from utilities.utils import has_family_permission, is_family_admin
 
 from .forms import CategoryForm, ShopForm
 from .models import Category, Shop
+from .seed_lists import load_seed_lists
 from .views import FamilyMembershipRequiredMixin
 
 
@@ -50,7 +51,10 @@ class CategoryView(FamilyMembershipRequiredMixin, View):
         category = get_object_or_404(
             Category, slug=slug, family=request.family,
         )
-        form = CategoryForm(instance=category, family=request.family)
+        form = CategoryForm(
+            instance=category, family=request.family,
+            include_usual_shop=is_family_admin(request),
+        )
         return render(
             request,
             'shopping_list/category.html',
@@ -62,8 +66,11 @@ class CategoryView(FamilyMembershipRequiredMixin, View):
         category = get_object_or_404(
             Category, slug=slug, family=request.family,
         )
+        if 'usual_shop' in request.POST and not is_family_admin(request):
+            raise PermissionDenied
         form = CategoryForm(
             request.POST, instance=category, family=request.family,
+            include_usual_shop=is_family_admin(request),
         )
         if form.is_valid():
             form.save()
@@ -125,5 +132,7 @@ class AddCategoryView(FamilyMembershipRequiredMixin, View):
                 ),
                 'form': form,
                 'empty_category_form': CategoryForm(family=request.family),
+                'seed_collections': load_seed_lists(),
+                'can_import_categories': has_family_permission(request, 'can_add_catalogue'),
             },
         )

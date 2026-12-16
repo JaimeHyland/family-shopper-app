@@ -3,15 +3,20 @@
 
 {% block content %}
 
-<div class="col-12 mt-3">
+<div class="col-12 mt-3 catalogue-list-container">
   <div class="row justify-content-center">
     <div class="col-lg-8">
       <div class="row">
 
-        <div class="col-12">
-          <button type="button" class="btn btn-primary w-100 icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_shop' %}" data-bs-toggle="modal" data-bs-target="#addShopModal">{% t 'catalogue_form.new_shop' %}</button>
+        <div class="col-12 d-flex align-items-center mb-2 catalogue-list-title-row">
+          <h3 class="mx-3 mb-2">{% t 'nav.shops' %}</h3>
         </div>
-        <h3 class="mx-3">{% t 'nav.shops' %}</h3>
+      </div>
+      <div class="catalogue-list-header mx-3 mb-2">
+        <button type="button" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_shop' %}" data-bs-toggle="modal" data-bs-target="#addShopModal">{% t 'catalogue_form.new_shop' %}</button>
+        {% if request.family_membership.is_family_admin %}
+        <a class="btn btn-outline-primary" href="{% url 'shop_seed_list' family_slug=request.family.slug %}">{% t 'starter.use_shops' %}</a>
+        {% endif %}
       </div>
       <div class="row">
         <ul class="list-group list-group-flush mx-lg-3">

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load i18n_json %}
+{% block content %}
+<div class="container py-3">
+  <h1 class="h3">{% t 'starter.review_title' %}</h1>
+  <p>{% t 'starter.review_help' %}</p>
+  <ul class="list-group mb-3">
+  {% for product in products %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      {{ product.product_name }}
+      {% if request.family_membership.is_family_admin %}<a href="{% url 'product_detail' family_slug=request.family.slug slug=product.slug %}?starter_review=1">{% t 'starter.edit' %}</a>{% endif %}
+    </li>
+  {% empty %}
+    <li class="list-group-item">{% t 'starter.no_new_products' %}</li>
+  {% endfor %}
+  </ul>
+  <a class="btn btn-outline-secondary" href="{% url 'starter_products' family_slug=request.family.slug %}">{% t 'starter.back' %}</a>
+  <a class="btn btn-primary" href="{% url 'starter_shops' family_slug=request.family.slug %}">{% t 'starter.continue_shops' %}</a>
+</div>
+{% endblock %}

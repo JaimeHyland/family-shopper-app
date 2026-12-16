@@ -65,7 +65,7 @@ def hash_token(raw_token: str) -> str:
 
 def generate_registration_token() -> tuple[str, str]:
     """Return (raw_token, token_digest). Only the digest is ever stored."""
-    raw_token = secrets.token_urlsafe(48)
+    raw_token = secrets.token_urlsafe(24)
     return raw_token, hash_token(raw_token)
 
 
@@ -277,6 +277,7 @@ def complete_family_admin_registration_for_new_user(
             username=username, email=pending.email, password=password,
         )
         family = Family.objects.create(
+            created_by=user,
             # Solo registrations never collect a family name (see
             # SoloRegistrationRequestView.get_family_name): the family is
             # simply named after the applicant's own display name instead
@@ -356,6 +357,7 @@ def complete_family_admin_registration_for_existing_user(
             )
 
         family = Family.objects.create(
+            created_by=user,
             # Mirrors the new-user path: a solo request never collected a
             # family name, so it defaults to this already-existing user's
             # own display name instead -- never their Django username,

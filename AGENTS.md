@@ -98,6 +98,20 @@ unless the user requests it.
 
 Before making substantial changes, analyse the existing architecture, data structures, and relevant code paths first. Determine whether the existing structures can support the requirement and identify reasonable implementation options before introducing new models, fields, abstractions, or dependencies. Prefer the simplest solution that fits the existing architecture. Do not make speculative architectural changes.
 
+Match visible complexity to how people use Family Shopper. A solo user should
+be able to add items to a plain list as they think of them, without having to
+manage or see starter data, quantities, shops, categories, family setup or
+member permissions unless needed.
+
+Consider a single "Bought" action for users who do not need a separate basket
+stage. This is a design option; its behaviour remains to be decided.
+
+Keep starter-data setup optional. Its current sequence is products and product
+categories, then shops. Once that basic flow is in place, the next essential
+part of shared-family setup is adding or inviting members and deciding what
+each person can do. The permissions model and its interface are future design
+work.
+
 ## Backend before frontend
 
 For features involving both backend and frontend, implement and validate the backend/API layer before beginning frontend work, where practical. The backend should expose the information and behaviour the frontend needs; the frontend should not unnecessarily reconstruct backend/domain logic. Begin frontend implementation only after the appropriate backend tests have passed.

@@ -25,6 +25,10 @@ class Family(models.Model):
         editable=False,
     )
     date_created = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, editable=False, related_name="families_created",
+    )
     # Whether this Family was founded through solo registration (an
     # individual using the app alone) rather than family-admin
     # registration. Persisted explicitly because it cannot be inferred
@@ -411,6 +415,8 @@ class Shop(models.Model):
         related_name="shops",
     )
     notes = models.TextField(null=True, blank=True)
+    address = models.CharField(max_length=255, blank=True, default="")
+    starter_branch_key = models.CharField(max_length=64, null=True, blank=True)
     type_of_shop = models.IntegerField(choices=TYPES_OF_SHOP)
     current = models.BooleanField(default=True)
 
@@ -418,6 +424,10 @@ class Shop(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=['family', 'slug'], name='unique_shop_slug_per_family',
+            ),
+            models.UniqueConstraint(
+                fields=['family', 'starter_branch_key'],
+                name='unique_starter_branch_per_family',
             ),
         ]
 
@@ -475,10 +485,21 @@ class Category(models.Model):
         related_name="categories",
     )
     notes = models.TextField(null=True, blank=True)
+    usual_shop = models.ForeignKey(
+        Shop, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="usual_for_categories",
+    )
     current = models.BooleanField(default=True)
 
     def clean(self):
         super().clean()
+
+        if self.usual_shop_id and (
+            self.usual_shop.family_id != self.family_id or not self.usual_shop.current
+        ):
+            raise ValidationError({
+                "usual_shop": "Choose a current shop belonging to this family.",
+            })
 
         if self.family_id and self.category_name:
             matching_categories = Category.objects.filter(
@@ -896,8 +917,17 @@ class ListItem(models.Model):
             self.shopping_list = ShoppingList.get_or_create_open(
                 self.family, self.creator,
             )
-        if not self.preferred_shop and self.product.default_shop:
-            self.preferred_shop = self.product.default_shop
+        if not self.pk and not self.preferred_shop_id:
+            product = self.product
+            if (product.default_shop_id and product.default_shop.current
+                    and product.default_shop.family_id == self.family_id):
+                self.preferred_shop = product.default_shop
+            elif (product.category_id and product.category.current
+                  and product.category.family_id == self.family_id
+                  and product.category.usual_shop_id
+                  and product.category.usual_shop.current
+                  and product.category.usual_shop.family_id == self.family_id):
+                self.preferred_shop = product.category.usual_shop
         if not self.pk:
             self.clean()
         super().save(*args, **kwargs)

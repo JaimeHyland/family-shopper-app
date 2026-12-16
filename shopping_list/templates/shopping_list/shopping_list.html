@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load custom_filters %}
+{% load custom_filters static %}
 {% load i18n_json %}
 
 {% block page_class %}{% endblock %}
@@ -7,11 +7,6 @@
 {% block content %}
 
 <div class="shopping-list-page">
-{% for message in messages %}
-<div class="container mt-3">
-  <div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>
-</div>
-{% endfor %}
 
 <div class="col-12 mt-3">
   <div class="row justify-content-center">
@@ -19,21 +14,21 @@
       <div class="row">
         <div class="col-12 d-flex flex-wrap align-items-center justify-content-between mb-2">
           <h3 class="mx-3 mb-2">{{ request.family.name }} shopping list</h3>
-          <div class="d-flex flex-wrap align-items-center justify-content-center gap-3 mx-3 mb-2">
+          <div class="shopping-list-toolbar d-flex align-items-start justify-content-center gap-1 mx-3 mb-2">
             <form method="get" action="{% url 'shopping_list' family_slug=request.family.slug %}" class="shopping-list-group-by d-flex align-items-center mb-0">
               <label for="group-by-select" class="mb-0">Group by:</label>
               <select id="group-by-select" name="group_by" onchange="this.form.submit()">
                 <option value="none" {% if group_by == 'none' %}selected{% endif %}>No grouping</option>
                 <option value="category" {% if group_by == 'category' %}selected{% endif %}>Category</option>
-                <option value="category_shop" {% if group_by == 'category_shop' %}selected{% endif %}>Category, then shop</option>
+                <option value="category_shop" aria-label="Category, then shop" {% if group_by == 'category_shop' %}selected{% endif %}>Category → shop</option>
                 <option value="shop" {% if group_by == 'shop' %}selected{% endif %}>Shop</option>
-                <option value="shop_category" {% if group_by == 'shop_category' %}selected{% endif %}>Shop, then category</option>
+                <option value="shop_category" aria-label="Shop, then category" {% if group_by == 'shop_category' %}selected{% endif %}>Shop → category</option>
               </select>
             </form>
             <div class="d-flex align-items-start gap-3 mw-100">
-              <div class="d-flex flex-wrap align-items-center gap-1">
+              <div class="d-flex flex-column align-items-start gap-1">
                 <button type="button" class="btn btn-outline-secondary btn-sm shopping-list-header-control icon-tooltip tooltip-start{% if filter_state.categories or filter_state.shops %} shopping-list-filter-active{% endif %}" title="{% t 'tooltip.show_filters' %}" data-bs-toggle="modal" data-bs-target="#filterModal">
-                  Filter{% if filter_state.categories or filter_state.shops %} (active){% endif %}
+                  <span class="shopping-list-filter-label">Filter{% if filter_state.categories or filter_state.shops %} (active){% endif %}</span>
                 </button>
                 {% if filter_state.categories or filter_state.shops %}
                 <a class="btn btn-link btn-sm icon-tooltip tooltip-start" title="{% t 'tooltip.clear_filters' %}" href="{% url 'shopping_list' family_slug=request.family.slug %}?filter_applied=1">Remove filter</a>
@@ -230,21 +225,8 @@
   </div>
 </div>
 </div>
+<script src="{% static 'shopping_list/fixed_actions.js' %}"></script>
 <script>
-  (function() {
-    const actions = document.querySelector('.shopping-list-fixed-actions');
-    const form = document.getElementById('shopping-list-form');
-    function updateActionsHeight() {
-      form.style.setProperty('--shopping-list-actions-height', `${actions.offsetHeight}px`);
-    }
-    updateActionsHeight();
-    if ('ResizeObserver' in window) {
-      new ResizeObserver(updateActionsHeight).observe(actions, {box: 'border-box'});
-    } else {
-      window.addEventListener('resize', updateActionsHeight);
-    }
-  })();
-
   (function() {
     const modal = document.getElementById('itemDetailsModal');
     let activeTooltip = null;

@@ -8,7 +8,10 @@ from django.utils.decorators import method_decorator
 from django.views import View
 
 from utilities.utils import has_family_permission
+from .models import Category
 from .seed_lists import get_default_seed_id, import_seed_products, load_seed_lists
+from .starter_imports import can_import_products, import_products
+from .templatetags.i18n_json import t
 from .views import FamilyMembershipRequiredMixin
 
 
@@ -21,6 +24,68 @@ class SeedSelectionForm(forms.Form):
             (name, name) for category in seed["categories"]
             for name in category["products"]
         ]
+
+
+class CategorySeedSelectionForm(forms.Form):
+    def __init__(self, seed, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["categories"] = forms.MultipleChoiceField(
+            label=t("nav.categories"), required=False,
+            choices=[(category["name"], category["name"])
+                     for category in seed["categories"]],
+            error_messages={"invalid_choice": t("category_seed.invalid_selection")},
+        )
+
+
+@method_decorator(login_required, name="dispatch")
+class CategorySeedListView(FamilyMembershipRequiredMixin, View):
+    def get(self, request, *args, **kwargs):
+        return self.select(request)
+
+    def post(self, request, *args, **kwargs):
+        return self.select(request)
+
+    def select(self, request):
+        if not can_import_products(request.user, request.family):
+            raise PermissionDenied
+        data = request.POST if request.method == "POST" else request.GET
+        seed_id = data.get("seed", "")
+        seed = SeedListView.get_seed(load_seed_lists(), seed_id)
+        form = CategorySeedSelectionForm(
+            seed, request.POST if request.method == "POST" else None,
+        )
+        status = 200
+        if request.method == "POST":
+            if form.is_valid():
+                try:
+                    result = import_products(
+                        request.user, request.family, seed_id,
+                        form.cleaned_data["categories"], [], {},
+                    )
+                except ValidationError:
+                    form.add_error(None, t("category_seed.invalid_selection"))
+                else:
+                    messages.success(
+                        request, t("category_seed.added",
+                                   count=len(result.categories_created)),
+                    )
+                    return redirect("category_list", family_slug=request.family.slug)
+            status = 400
+        categories = [
+            {
+                "name": category["name"],
+                "existing": Category.objects.filter(
+                    family=request.family, current=True,
+                    category_name__iexact=category["name"],
+                ).exists(),
+            }
+            for category in seed["categories"]
+        ]
+        return render(request, "shopping_list/category_seed_list.html", {
+            "seed": seed, "seed_id": seed_id, "categories": categories,
+            "selected_names": set(form["categories"].value() or []),
+            "form": form,
+        }, status=status)
 
 
 @method_decorator(login_required, name="dispatch")

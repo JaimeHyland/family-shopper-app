@@ -1,0 +1,1 @@
+{% firstof recipient.family_memberships.first.display_name recipient.get_full_name as recipient_name %}{% if recipient_name %}Hi {{ recipient_name }},{% else %}Hello,{% endif %}

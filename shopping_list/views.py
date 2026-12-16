@@ -13,6 +13,7 @@ from .forms import (
     CategoryForm, MembershipPermissionsForm, ProductForm, ShopForm,
 )
 from .navigation import NAVIGATION_FAMILY_SESSION_KEY
+from .seed_lists import load_seed_lists
 from .templatetags.custom_filters import member_display_name
 from utilities.utils import (
     can_close_shopping_list, is_family_admin, has_family_permission,
@@ -1424,6 +1425,8 @@ class CategoryListView(FamilyMembershipRequiredMixin, View):
                 'category_list': categoryList,
                 'form': form,
                 'empty_category_form': form,
+                'seed_collections': load_seed_lists(),
+                'can_import_categories': has_family_permission(request, 'can_add_catalogue'),
             }
         )
 
@@ -1439,7 +1442,8 @@ class ProductView(FamilyMembershipRequiredMixin, View):
         return render(
             request,
             'shopping_list/product.html',
-            {'form': form, 'product': product}
+            {'form': form, 'product': product,
+             'starter_review': request.GET.get('starter_review') == '1'}
         )
 
     def post(self, request, *args, **kwargs):
@@ -1454,6 +1458,8 @@ class ProductView(FamilyMembershipRequiredMixin, View):
         )
         if form.is_valid():
             form.save()
+            if request.GET.get('starter_review') == '1':
+                return redirect('starter_review', family_slug=request.family.slug)
             return redirect(
                 'product_list', family_slug=request.family.slug,
             )
@@ -1462,7 +1468,8 @@ class ProductView(FamilyMembershipRequiredMixin, View):
         return render(
             request,
             'shopping_list/product.html',
-            {'form': form, 'product': product}
+            {'form': form, 'product': product,
+             'starter_review': request.GET.get('starter_review') == '1'}
         )
 
 
@@ -1514,6 +1521,7 @@ class ShopDeleteView(FamilyMembershipRequiredMixin, View):
             },
         )
 
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         slug = self.kwargs.get('slug')
         shop = get_object_or_404(Shop, slug=slug, family=request.family)
@@ -1535,6 +1543,9 @@ class ShopDeleteView(FamilyMembershipRequiredMixin, View):
             product.default_shop_id = new_shop_id
             product.save()
 
+        Category.objects.filter(family=request.family, usual_shop=shop).update(
+            usual_shop=None,
+        )
         shop.current = False
         shop.save()
         return redirect(

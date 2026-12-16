@@ -189,7 +189,7 @@ ACCOUNT_RATE_LIMITS = {
 }
 
 # Which seed-list JSON dataset (see shopping_list.seed_lists -- the
-# key here is the filename stem under shopping_list/seed_data/) a
+# key here is the filename stem under shopping_list/seed_data/products/) a
 # member sees pre-selected the first time they visit the seed-list
 # page, based on the kind of family they belong to. Deliberately kept
 # as plain, separate configuration: the JSON dataset files carry no
