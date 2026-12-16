@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n_json %}
+{% block content %}
+<div class="container py-3">
+  <h1 class="h3">{% t 'starter.skip_step' %}</h1>
+  {% if step == "products" %}
+  <p>{% t 'starter.skip_products_explanation' %}</p>
+  <a class="btn btn-outline-secondary" href="{% url 'starter_products' family_slug=request.family.slug %}">{% t 'category_seed.cancel' %}</a>
+  {% else %}
+  <p>{% t 'starter.skip_shops_explanation' %}</p>
+  <a class="btn btn-outline-secondary" href="{% url 'starter_shops' family_slug=request.family.slug %}">{% t 'category_seed.cancel' %}</a>
+  {% endif %}
+  <form method="post" class="d-inline">
+    {% csrf_token %}
+    <button type="submit" name="action" value="confirm" class="btn btn-primary">{% t 'starter.confirm_skip' %}</button>
+  </form>
+</div>
+{% endblock %}

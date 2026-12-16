@@ -43,6 +43,7 @@
       <div class="catalogue-list-header mx-3 mb-2">
         {% if request.family_membership.is_family_admin %}
         <button type="button" class="btn btn-primary product-list-primary-action icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_product' %}" data-bs-toggle="modal" data-bs-target="#addProductModal">Add a new product</button>
+        <p class="mt-2 mb-0"><a href="{% url 'starter_welcome' family_slug=request.family.slug %}">{% t 'starter.open_setup' %}</a></p>
         {% else %}
         <span class="icon-tooltip tooltip-start" tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'tooltip.admin_add_product' %}" title="{% t 'tooltip.admin_add_product' %}"><button type="button" class="btn btn-primary product-list-primary-action" disabled>Ask a family admin to add a new product</button></span>
         {% endif %}

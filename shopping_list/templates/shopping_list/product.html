@@ -25,7 +25,11 @@
       </form>
       <div class="catalogue-form-actions">
         <button type="submit" form="product-detail-form" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.save_product' %}">{% t 'product_detail.save' %}</button>
+        {% if starter_review %}
+        <a href="{% url 'starter_review' family_slug=request.family.slug %}" class="btn btn-secondary">{% t 'product_detail.cancel' %}</a>
+        {% else %}
         <a href="{% url 'product_list' family_slug=request.family.slug %}" class="btn btn-secondary icon-tooltip tooltip-start" title="{% t 'tooltip.cancel_product' %}">{% t 'product_detail.cancel' %}</a>
+        {% endif %}
         <form method="get" action="{% url 'product_delete' family_slug=request.family.slug slug=product.slug %}">
           <button type="submit" class="btn btn-danger icon-tooltip tooltip-start" title="{% t 'tooltip.delete_product' %}">{% t 'product_detail.delete' %}</button>
         </form>

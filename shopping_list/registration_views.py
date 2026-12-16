@@ -369,7 +369,7 @@ class RegistrationCompletionView(View):
             )
         request.session.pop("registration_contact", None)
         return redirect(
-            "shopping_list", family_slug=result.family.slug,
+            "starter_welcome", family_slug=result.family.slug,
         )
 
     def _post_existing_user(self, request, token, pending):

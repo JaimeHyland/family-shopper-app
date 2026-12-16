@@ -1442,7 +1442,8 @@ class ProductView(FamilyMembershipRequiredMixin, View):
         return render(
             request,
             'shopping_list/product.html',
-            {'form': form, 'product': product}
+            {'form': form, 'product': product,
+             'starter_review': request.GET.get('starter_review') == '1'}
         )
 
     def post(self, request, *args, **kwargs):
@@ -1457,6 +1458,8 @@ class ProductView(FamilyMembershipRequiredMixin, View):
         )
         if form.is_valid():
             form.save()
+            if request.GET.get('starter_review') == '1':
+                return redirect('starter_review', family_slug=request.family.slug)
             return redirect(
                 'product_list', family_slug=request.family.slug,
             )
@@ -1465,7 +1468,8 @@ class ProductView(FamilyMembershipRequiredMixin, View):
         return render(
             request,
             'shopping_list/product.html',
-            {'form': form, 'product': product}
+            {'form': form, 'product': product,
+             'starter_review': request.GET.get('starter_review') == '1'}
         )
 
 

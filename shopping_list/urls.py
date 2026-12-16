@@ -1,4 +1,4 @@
-from . import catalogue_views, family_login_views, invitation_views, views
+from . import catalogue_views, family_login_views, invitation_views, views, starter_views
 from .seed_views import CategorySeedListView, SeedListView
 from django.urls import path
 
@@ -7,6 +7,13 @@ urlpatterns = [
     path('login/', family_login_views.FamilyLoginView.as_view(), name='family_login'), # noqa
     path('shopping-list/', views.ShoppingListView.as_view(), name='shopping_list'), # noqa
     path('seed-lists/', SeedListView.as_view(), name='seed_lists'),
+    path('starter/', starter_views.StarterWelcomeView.as_view(), name='starter_welcome'),
+    path('starter/skip/<str:step>/', starter_views.StarterSkipView.as_view(), name='starter_skip'),
+    path('starter/products/', starter_views.StarterProductsView.as_view(), name='starter_products'),
+    path('starter/review/', starter_views.StarterReviewView.as_view(), name='starter_review'),
+    path('starter/shops/', starter_views.StarterShopsView.as_view(), name='starter_shops'),
+    path('starter/usual-shops/', starter_views.StarterUsualShopsView.as_view(), name='starter_usual_shops'),
+    path('shop-seed-list/', starter_views.StarterShopsView.as_view(), name='shop_seed_list'),
     path('list-item-<slug:slug>/', views.ListItemView.as_view(), name='list_item'),  # noqa
     path('add-to-shopping-list/', views.AddToShoppingListView.as_view(), name='add_to_shopping_list'),  # noqa
     path('resolve-shopping-list-duplicate/', views.ResolveShoppingListDuplicateView.as_view(), name='resolve_shopping_list_duplicate'),  # noqa

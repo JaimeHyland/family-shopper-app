@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load i18n_json %}
+{% block content %}
+<div class="container py-3">
+  <h1 class="h3">{% t 'starter.products_title' %}</h1>
+  <p>{% t 'starter.products_help' %}</p>
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <button type="submit" form="starter-products-form" name="action" value="back" class="btn btn-outline-secondary">{% t 'starter.back' %}</button>
+    <button type="submit" form="starter-products-form" name="action" value="skip" class="btn btn-outline-secondary">{% t 'starter.skip_step' %}</button>
+    <button type="submit" form="starter-products-form" name="action" value="next" class="btn btn-outline-primary">{% t 'starter.next' %}</button>
+  </div>
+  <p>{% t 'starter.navigation_help' %}</p>
+  <form method="get" class="mb-3">
+    <label for="seed">{% t 'starter.collection' %}</label>
+    <select id="seed" name="seed" class="form-select">
+      {% for id, seed in seeds.items %}<option value="{{ id }}" {% if id == seed_id %}selected{% endif %}>{{ seed.name }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-outline-primary mt-2" type="submit">{% t 'starter.show' %}</button>
+  </form>
+  <form method="post" id="starter-products-form">
+    {% csrf_token %}
+    <input type="hidden" name="seed" value="{{ seed_id }}">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <p>{% t 'starter.adopt_help' %}</p>
+    {% for category in categories %}
+    <fieldset class="border rounded p-3 mb-3">
+      <legend class="h5">{{ category.name }}</legend>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="adopted" value="{{ category.id }}" id="adopt-{{ category.id }}" {% if category.id in adopted %}checked{% endif %}>
+        <label class="form-check-label" for="adopt-{{ category.id }}">{% t 'starter.adopt' %}: {{ category.name }}</label>
+      </div>
+      {% for product in category.products %}
+      <div class="row align-items-center mt-2">
+        <div class="col-6">
+          <input type="checkbox" class="form-check-input" name="products" value="{{ product.id }}" id="product-{{ product.id }}" {% if product.id in selected %}checked{% endif %}>
+          <label for="product-{{ product.id }}">{{ product.name }}</label>
+        </div>
+        <div class="col-6">
+          <label class="visually-hidden" for="destination-{{ product.id }}">{% t 'starter.destination' %}: {{ product.name }}</label>
+          <select class="form-select" id="destination-{{ product.id }}" name="destination_{{ product.id }}">
+            {% for other in categories %}<option value="adopted:{{ other.id }}" {% if product.destination == "adopted:"|add:other.id %}selected{% endif %}>{{ other.name }}</option>{% endfor %}
+            {% for existing in existing_categories %}{% with existing_id=existing.pk|stringformat:"s" %}<option value="existing:{{ existing.pk }}" {% if product.destination == "existing:"|add:existing_id %}selected{% endif %}>{{ existing.category_name }}</option>{% endwith %}{% endfor %}
+            <option value="new:category" {% if product.destination == "new:category" %}selected{% endif %}>{% t 'starter.new_category' %}</option>
+          </select>
+        </div>
+      </div>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+    <label for="new-category" class="form-label">{% t 'starter.new_category_name' %}</label>
+    <input id="new-category" class="form-control mb-3" name="new_category" value="{{ new_category }}" maxlength="50">
+    <button type="submit" name="action" value="import" class="btn btn-primary">{% t 'starter.add_products' %}</button>
+  </form>
+</div>
+{% endblock %}

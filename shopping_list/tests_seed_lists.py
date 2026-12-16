@@ -616,7 +616,7 @@ class SeedSelectionViewTests(TwoFamilyTestCase):
                     })
                     self.assertRedirects(
                         response,
-                        reverse("shopping_list", kwargs={
+                        reverse("starter_welcome", kwargs={
                             "family_slug": FamilyMembership.objects.get(
                                 user__email=email,
                             ).family.slug,
