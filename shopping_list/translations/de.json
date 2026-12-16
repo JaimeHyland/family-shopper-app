@@ -164,5 +164,11 @@
   "shopping_list.final_unit.title": "Einen Artikel von der Liste entfernen?",
   "shopping_list.final_unit.description": "Dies ist der letzte offene Artikel dieses Produkts. Möchtest du ihn entfernen und die benötigte Menge um eins verringern?",
   "shopping_list.final_unit.dismiss": "Artikel behalten",
-  "shopping_list.final_unit.confirm": "Einen entfernen"
+  "shopping_list.final_unit.confirm": "Einen entfernen",
+  "registration.email_registered": "Diese E-Mail-Adresse wird bereits für ein Konto verwendet. Melde dich an, setze dein Passwort zurück oder verwende eine andere E-Mail-Adresse.",
+  "registration.log_in": "Anmelden",
+  "registration.reset_password": "Passwort zurücksetzen",
+  "registration.use_different_email": "Andere E-Mail-Adresse verwenden",
+  "registration.register_account": "Mein Konto registrieren",
+  "registration.register_family": "Meine Familie registrieren"
 }

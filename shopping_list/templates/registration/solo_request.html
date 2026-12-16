@@ -22,10 +22,11 @@
         <div class="mb-3">
             <label for="{{ form.email.id_for_label }}" class="form-label">Email address</label> {# noqa #}
             {{ form.email }}
+            {% if email_registered %}<div data-duplicate-email-error role="alert">{% endif %}
             {{ form.email.errors }}
+            {% if email_registered %}</div>{% endif %}
         </div>
-        {% include "registration/_existing_account_help.html" %}
-        <button type="submit" class="btn btn-primary">Register my account</button>
+        {% include "registration/_existing_account_help.html" with registration_submit_key="registration.register_account" %}
     </form>
 </div>
 {% endblock %}

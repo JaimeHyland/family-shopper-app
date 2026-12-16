@@ -164,5 +164,11 @@
   "shopping_list.final_unit.title": "¿Quitar uno de la lista?",
   "shopping_list.final_unit.description": "Esta es la última unidad pendiente de este producto. ¿Quieres quitarla y reducir la cantidad necesaria en uno?",
   "shopping_list.final_unit.dismiss": "Conservar artículo",
-  "shopping_list.final_unit.confirm": "Quitar uno"
+  "shopping_list.final_unit.confirm": "Quitar uno",
+  "registration.email_registered": "Ya existe una cuenta con esta dirección de correo electrónico. Inicia sesión, restablece tu contraseña o usa otra dirección de correo electrónico.",
+  "registration.log_in": "Iniciar sesión",
+  "registration.reset_password": "Restablecer contraseña",
+  "registration.use_different_email": "Usar otra dirección de correo electrónico",
+  "registration.register_account": "Registrar mi cuenta",
+  "registration.register_family": "Registrar mi familia"
 }

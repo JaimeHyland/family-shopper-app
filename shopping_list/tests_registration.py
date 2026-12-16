@@ -328,11 +328,12 @@ class RegistrationRequestViewTests(TestCase):
         EmailAddress.objects.create(
             user=user, email="alias@example.com", verified=True,
         )
+        User.objects.create_user(username="other", email="other@example.com")
         for kind, details in (
             ("family", {"admin_name": "Existing Admin", "family_name": "Whatever"}),
             ("solo", {"name": "Existing Solo"}),
         ):
-            for email in ("EXISTING@example.com", "ALIAS@example.com"):
+            for email in ("EXISTING@example.com", "ALIAS@example.com", "other@example.com"):
                 with self.subTest(kind=kind, email=email):
                     response = self.client.post(
                         reverse(f"{kind}_registration_request"),
@@ -341,11 +342,52 @@ class RegistrationRequestViewTests(TestCase):
                     self.assertContains(response, escape(t("registration.email_registered")))
                     self.assertContains(response, f'href="{reverse("account_login")}"')
                     self.assertContains(response, f'href="{reverse("account_reset_password")}"')
+                    self.assertContains(response, 'data-use-different-email')
+                    self.assertContains(response, '<div data-registration-submit hidden>')
                     self.assertIn("email", response.context["form"].errors)
+                    self.assertEqual(response.context["form"]["email"].value(), email)
                     for field, value in details.items():
                         self.assertEqual(response.context["form"][field].value(), value)
                     self.assertEqual(len(mail.outbox), 0)
                     self.assertFalse(PendingFamilyAdminRegistration.objects.exists())
+
+    def test_duplicate_email_controls_are_localized_on_both_forms(self):
+        User.objects.create_user(username="existing", email="existing@example.com")
+        for language, message, action in (
+            ("en", "An account already uses this email address.", "Use a different email address"),
+            ("de", "Diese E-Mail-Adresse wird bereits für ein Konto verwendet.",
+             "Andere E-Mail-Adresse verwenden"),
+            ("es", "Ya existe una cuenta con esta dirección de correo electrónico.",
+             "Usar otra dirección de correo electrónico"),
+        ):
+            self.client.cookies["django_language"] = language
+            for kind, details in (
+                ("family", {"admin_name": "A Person", "family_name": "A Family"}),
+                ("solo", {"name": "A Person"}),
+            ):
+                with self.subTest(language=language, kind=kind):
+                    response = self.client.post(reverse(f"{kind}_registration_request"), {
+                        **details, "email": "existing@example.com",
+                    })
+                    self.assertContains(response, message)
+                    self.assertContains(response, action)
+                    self.assertContains(response, 'data-duplicate-email-error role="alert"')
+                    self.assertContains(response, 'registration_duplicate_email.js')
+                    self.assertContains(response, '<div data-registration-submit hidden>')
+
+    def test_initial_and_invalid_email_forms_show_registration_action(self):
+        for kind, details, label in (
+            ("family", {"admin_name": "A Person", "family_name": "A Family"}, "Register my family"),
+            ("solo", {"name": "A Person"}, "Register my account"),
+        ):
+            url = reverse(f"{kind}_registration_request")
+            for response in (self.client.get(url), self.client.post(url, {
+                **details, "email": "not-an-email",
+            })):
+                with self.subTest(kind=kind, method=response.request["REQUEST_METHOD"]):
+                    self.assertContains(response, '<div data-registration-submit >')
+                    self.assertContains(response, label)
+                    self.assertNotContains(response, 'registration_duplicate_email.js')
 
     def test_resend_cooldown_prevents_immediate_duplicate_token(self):
         request_family_admin_registration(

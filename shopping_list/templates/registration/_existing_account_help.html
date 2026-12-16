@@ -1,7 +1,14 @@
-{% load i18n_json %}
-{% if email_registered %}
-<div class="d-flex flex-wrap gap-2 mb-3">
+{% load i18n_json static %}
+<div data-duplicate-email-state data-rejected-email="{{ form.email.value|default_if_none:'' }}" {% if not email_registered %}hidden{% endif %}>
+  <div class="d-flex flex-wrap gap-2 mb-3">
     <a class="btn btn-primary" href="{% url 'account_login' %}">{% t "registration.log_in" %}</a>
     <a class="btn btn-outline-secondary" href="{% url 'account_reset_password' %}">{% t "registration.reset_password" %}</a>
+    <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center" data-use-different-email>{% t "registration.use_different_email" %}</button>
+  </div>
 </div>
+<div data-registration-submit {% if email_registered %}hidden{% endif %}>
+    <button type="submit" class="btn btn-primary">{% t registration_submit_key %}</button>
+</div>
+{% if email_registered %}
+<script src="{% static 'shopping_list/registration_duplicate_email.js' %}" defer></script>
 {% endif %}
