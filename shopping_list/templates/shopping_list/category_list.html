@@ -12,9 +12,11 @@
           <h3 class="mx-3 mb-2">{% t 'nav.categories' %}</h3>
         </div>
       </div>
+      {% if can_import_categories %}
       <div class="catalogue-list-header mx-3 mb-2">
         <button type="button" class="btn btn-primary icon-tooltip tooltip-start" title="{% t 'tooltip.open_add_category' %}" data-bs-toggle="modal" data-bs-target="#addCategoryModal">{% t 'catalogue_form.new_category' %}</button>
       </div>
+      {% endif %}
       <div class="row">
         <form id="category-list-form" method="get" action="" class="w-100">
           {% csrf_token %}
@@ -34,16 +36,13 @@
     </div>
   </div>
 </div>
+{% if can_import_categories %}
 <div class="shopping-list-fixed-actions">
   <div class="col-12">
     <div class="row justify-content-center">
       <div class="col-lg-8">
         <div class="shopping-list-fixed-actions-inner mx-3">
-          {% if can_import_categories %}
           <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#categorySeedModal">{% t 'category_seed.use_seed' %}</button>
-          {% else %}
-          <span class="icon-tooltip tooltip-start" tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'category_seed.permission' %}" title="{% t 'category_seed.permission' %}"><button type="button" class="btn btn-outline-primary" disabled>{% t 'category_seed.use_seed' %}</button></span>
-          {% endif %}
         </div>
       </div>
     </div>
@@ -92,11 +91,14 @@
 <template id="add-category-defaults">
   {% include "shopping_list/_add_category_fields.html" with form=empty_category_form %}
 </template>
+{% endif %}
 
 {% endblock %}
 
 {% block extra_js %}
 <script src="{% static 'shopping_list/fixed_actions.js' %}"></script>
+{% if can_import_categories %}
 <script src="{% static 'shopping_list/modal_form_reset.js' %}"></script>
 {% include "shopping_list/_catalogue_modal_errors.html" with modal_id="addCategoryModal" %}
+{% endif %}
 {% endblock %}

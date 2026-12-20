@@ -7,10 +7,10 @@ from django.shortcuts import redirect, render
 from django.utils.decorators import method_decorator
 from django.views import View
 
-from utilities.utils import has_family_permission
+from utilities.utils import has_family_permission, is_family_admin
 from .models import Category
 from .seed_lists import get_default_seed_id, import_seed_products, load_seed_lists
-from .starter_imports import can_import_products, import_products
+from .starter_imports import import_products
 from .templatetags.i18n_json import t
 from .views import FamilyMembershipRequiredMixin
 
@@ -46,7 +46,7 @@ class CategorySeedListView(FamilyMembershipRequiredMixin, View):
         return self.select(request)
 
     def select(self, request):
-        if not can_import_products(request.user, request.family):
+        if not is_family_admin(request):
             raise PermissionDenied
         data = request.POST if request.method == "POST" else request.GET
         seed_id = data.get("seed", "")

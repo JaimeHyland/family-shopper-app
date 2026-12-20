@@ -1,0 +1,14 @@
+{{ catalogue_config|json_script:"starter-catalogue-config" }}
+<div class="modal fade" id="starter-catalogue-confirm" tabindex="-1" aria-labelledby="starter-catalogue-confirm-title" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header">
+      <h2 class="modal-title fs-5" id="starter-catalogue-confirm-title">{% load i18n_json %}{% t 'starter.confirm_choices_title' %}</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+    </div>
+    <div class="modal-body"><p data-confirm-message></p></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'category_seed.cancel' %}</button>
+      <button type="button" class="btn btn-primary" data-confirm-continue>{% t 'starter.confirm_continue' %}</button>
+    </div>
+  </div></div>
+</div>

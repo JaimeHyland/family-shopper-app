@@ -112,7 +112,7 @@ class SeedImportTests(TwoFamilyTestCase):
     def setUp(self):
         super().setUp()
         self.request = SimpleNamespace(
-            family=self.family_a, user=self.member_a,
+            family=self.family_a, user=self.admin_a,
         )
 
     def seed(self, names, seed_id=SEED_ID):
@@ -127,7 +127,7 @@ class SeedImportTests(TwoFamilyTestCase):
         self.assertEqual(result.reused, [])
         for product in result.created:
             self.assertEqual(product.family, self.family_a)
-            self.assertEqual(product.creator, self.member_a)
+            self.assertEqual(product.creator, self.admin_a)
             self.assertTrue(product.current)
         self.assertTrue(Category.objects.filter(
             family=self.family_a, category_name="Vegetables",
@@ -144,7 +144,7 @@ class SeedImportTests(TwoFamilyTestCase):
     def test_empty_selection_writes_nothing(self):
         family = Family.objects.create(name="Empty family")
         FamilyMembership.objects.create(
-            family=family, user=self.member_a, display_name="Member",
+            family=family, user=self.admin_a, display_name="Admin", role="admin",
         )
         self.request.family = family
         result = self.seed([])
@@ -156,7 +156,7 @@ class SeedImportTests(TwoFamilyTestCase):
     def test_import_never_creates_or_requires_a_shopping_list(self):
         family = Family.objects.create(name="No list family")
         FamilyMembership.objects.create(
-            family=family, user=self.member_a, display_name="Member",
+            family=family, user=self.admin_a, display_name="Admin", role="admin",
         )
         self.request.family = family
         self.assertFalse(ShoppingList.objects.filter(family=family).exists())
@@ -337,7 +337,7 @@ class SeedImportTransactionTests(TwoFamilyFixtureMixin, TransactionTestCase):
             try:
                 barrier.wait(timeout=10)
                 request = SimpleNamespace(
-                    family=self.family_a, user=self.member_a,
+                    family=self.family_a, user=self.admin_a,
                 )
                 result = import_seed_products(request, SEED_ID, ["Milk"])
                 return len(result.created)
@@ -364,7 +364,7 @@ class SeedImportTransactionTests(TwoFamilyFixtureMixin, TransactionTestCase):
         }
         self.assertTrue((await socket.connect())[0])
         try:
-            request = SimpleNamespace(family=self.family_a, user=self.member_a) # noqa
+            request = SimpleNamespace(family=self.family_a, user=self.admin_a) # noqa
             result = await sync_to_async(import_seed_products)(
                 request, SEED_ID, ["Milk"],
             )
@@ -388,6 +388,8 @@ class SeedSelectionViewTests(TwoFamilyTestCase):
         FamilyMembership.objects.filter(
             family=self.family_a, user=self.member_a,
         ).update(can_add_catalogue=True)
+        for name in ("Vegetables", "Dairy and Eggs"):
+            Category.objects.create(family=self.family_a, category_name=name)
 
     def submit(self, names, action="review", **kwargs):
         return self.client.post(self.url, {
@@ -579,6 +581,20 @@ class SeedSelectionViewTests(TwoFamilyTestCase):
             response, "Cannot add these products.", status_code=400,
         )
         self.assertTrue(self.product_inputs(response)["Milk"])
+
+    def test_category_creation_is_refused_without_partial_product_import(self):
+        response = self.submit(["Potatoes", "Apples"], "import")
+        self.assertContains(response, "Only family admins", status_code=400)
+        self.assertContains(response, "Nothing was imported", status_code=400)
+        self.assertFalse(Product.objects.filter(
+            family=self.family_a, product_name__in=["Potatoes", "Apples"],
+        ).exists())
+        self.assertFalse(Category.objects.filter(
+            family=self.family_a, category_name="Fruit",
+        ).exists())
+        checked = self.product_inputs(response)
+        self.assertTrue(checked["Potatoes"])
+        self.assertTrue(checked["Apples"])
 
     def test_registration_skips_seeds_until_the_picker_is_opened(self):
         from allauth.account.models import EmailAddress

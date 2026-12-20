@@ -63,7 +63,8 @@
    both signs are legible and tapping either side opens the same dialog.
    Confirm that cancelled products have no basket
    action and that the bought visibility toggle works.
-10. At phone and desktop widths in each language, check Group by and Filter
+10. As a family administrator, at phone and desktop widths in each language,
+    check Group by and Filter
     are subdued and Add items is green. With a long list, check the fixed
     bottom bar stays aligned with the list: Buy all items is above the amber
     Close & clear list button. Scroll the last row fully above the bar,
@@ -72,6 +73,11 @@
     available. With a non-empty basket, open and cancel both confirmations;
     each dialog appears above the bar. Check that the close dialog explains
     unpurchased items can optionally be carried over.
+11. As an ordinary member, Close & clear list and its confirmation form are
+    absent, but Buy all items in my basket remains available. Check that the
+    quantity dialog still increases and reduces an outstanding quantity,
+    including an item added by another member. A direct close-list submission
+    is refused and leaves the list unchanged.
 
 ## Product and main-page controls
 

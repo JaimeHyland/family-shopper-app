@@ -323,6 +323,10 @@ body > .footer {
     padding-bottom: calc(var(--shopping-list-actions-height, 16rem) + 1rem);
 }
 
+#starter-products-form {
+    padding-bottom: calc(var(--shopping-list-actions-height, 5rem) + 1rem);
+}
+
 .shopping-list-page .shopping-list-action .btn-primary,
 .product-list-page .product-list-primary-action,
 .app-page .btn-primary,

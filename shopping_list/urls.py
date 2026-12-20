@@ -8,6 +8,7 @@ urlpatterns = [
     path('shopping-list/', views.ShoppingListView.as_view(), name='shopping_list'), # noqa
     path('seed-lists/', SeedListView.as_view(), name='seed_lists'),
     path('starter/', starter_views.StarterWelcomeView.as_view(), name='starter_welcome'),
+    path('starter/categories/', starter_views.StarterCategoriesView.as_view(), name='starter_categories'),
     path('starter/skip/<str:step>/', starter_views.StarterSkipView.as_view(), name='starter_skip'),
     path('starter/products/', starter_views.StarterProductsView.as_view(), name='starter_products'),
     path('starter/review/', starter_views.StarterReviewView.as_view(), name='starter_review'),

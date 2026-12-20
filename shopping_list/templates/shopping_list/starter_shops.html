@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n_json %}
+{% load i18n_json static %}
 {% block content %}
 <div class="container py-3">
   <h1 class="h3">{% t 'starter.shops_title' %}</h1>
@@ -7,9 +7,10 @@
   {% if wizard %}
   <div class="d-flex flex-wrap gap-2 mb-3">
     <button type="submit" form="starter-shops-form" name="action" value="back" class="btn btn-outline-secondary">{% t 'starter.back' %}</button>
-    <button type="submit" form="starter-shops-form" name="action" value="skip" class="btn btn-outline-secondary">{% t 'starter.skip_step' %}</button>
+    <button type="submit" form="starter-shops-form" name="action" value="skip" class="btn btn-outline-secondary" data-wizard-skip aria-describedby="starter-skip-help">{% t 'starter.skip_step' %}</button>
     <button type="submit" form="starter-shops-form" name="action" value="next" class="btn btn-outline-primary">{% t 'starter.next' %}</button>
   </div>
+  <p id="starter-skip-help" data-wizard-skip-help hidden>{% t 'starter.clear_to_skip' %}</p>
   <p>{% t 'starter.navigation_help' %}</p>
   {% endif %}
   <form method="get" class="mb-3">
@@ -19,8 +20,9 @@
     </select>
     <button type="submit" class="btn btn-outline-primary mt-2">{% t 'starter.show' %}</button>
   </form>
-  <form method="post" id="starter-shops-form">
+  <form method="post" id="starter-shops-form"{% if wizard %} data-wizard-choices-form="shops"{% endif %}>
     {% csrf_token %}
+    {% if wizard %}<input type="hidden" name="confirm_choices" value="">{% endif %}
     <input type="hidden" name="collection" value="{{ collection_id }}">
     {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
     {% for category, chains in groups.items %}
@@ -42,4 +44,9 @@
     {% endif %}
   </form>
 </div>
+{% if wizard %}{% include "shopping_list/_starter_choices_modal.html" %}{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if wizard %}<script src="{% static 'shopping_list/starter_choices.js' %}"></script>{% endif %}
 {% endblock %}

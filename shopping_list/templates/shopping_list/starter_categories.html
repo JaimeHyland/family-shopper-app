@@ -1,0 +1,35 @@
+{% extends "shopping_list/starter_catalogue_base.html" %}
+{% load i18n_json %}
+{% block choices %}
+<label for="seed" class="form-label">{% t 'starter.collection' %}</label>
+<select id="seed" name="seed" class="form-select mb-2">
+  {% for id, seed in seeds.items %}<option value="{{ id }}" {% if id == seed_id %}selected{% endif %}>{{ seed.name }}</option>{% endfor %}
+</select>
+<button type="submit" class="btn btn-outline-secondary mb-3" name="action" value="dataset">{% t 'starter.show' %}</button>
+<p>{% t 'starter.categories_help' %}</p>
+{% for category in categories %}
+<div class="form-check mb-2">
+  <input type="checkbox" class="form-check-input" name="adopted" value="{{ category.id }}" id="adopt-{{ category.id }}" {% if category.id in adopted %}checked{% endif %} {% if not can_manage_categories %}disabled{% endif %}>
+  <label class="form-check-label" for="adopt-{{ category.id }}">{{ category.name }}</label>
+</div>
+{% endfor %}
+{% if can_manage_categories %}
+<div data-custom-category-section hidden>
+  <hr>
+  <div data-custom-category-list></div>
+</div>
+<input type="hidden" name="custom_categories" value="{{ custom_categories }}">
+<input type="hidden" name="custom_category_names" value="{{ custom_category_names }}">
+<h2 class="h5 mt-3" id="custom-category-heading" data-custom-category-heading>{% t 'starter.custom_categories' %}</h2>
+<div class="d-flex align-items-start gap-2">
+  <input type="text" class="form-control" id="custom-category-name" name="custom_category_name" maxlength="50" aria-labelledby="custom-category-heading" aria-describedby="custom-categories-help custom-category-error">
+  <button type="button" class="btn btn-outline-primary" data-create-custom-category>{% t 'starter.create_category' %}</button>
+</div>
+<p class="text-danger" id="custom-category-error" role="alert" hidden></p>
+<p class="form-text" id="custom-categories-help">{% t 'starter.custom_categories_help' %}</p>
+{% else %}<p>{% t 'category_seed.permission' %}</p>{% endif %}
+{% endblock %}
+{% block actions %}
+<button type="button" class="btn btn-outline-secondary" data-toggle-page="adopted">{% t 'starter.select_categories_page' %}</button>
+<button type="submit" class="btn btn-primary" name="action" value="next">{% t 'starter.next' %}</button>
+{% endblock %}

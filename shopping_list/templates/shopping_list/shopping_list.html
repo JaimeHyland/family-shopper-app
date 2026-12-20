@@ -57,9 +57,11 @@
                 <div class="col-lg-8">
                   <div class="shopping-list-fixed-actions-inner mx-3">
                     <span id="buy-basket-tooltip" title="{% t 'tooltip.buy_basket' %}"{% if not has_basket_items %} class="icon-tooltip tooltip-start" tabindex="0" role="button" aria-disabled="true" aria-label="{% t 'tooltip.buy_basket' %}"{% endif %}><button type="button" id="buy-my-basket-btn" class="btn btn-success icon-tooltip tooltip-start" title="{% t 'tooltip.buy_basket' %}" data-bs-toggle="modal" data-bs-target="#buyBasketModal" {% if not has_basket_items %}disabled{% endif %}>{% t "shopping_list.purchase_basket" %}</button></span>
+                    {% if can_close_shopping_list %}
                     <button type="button" class="btn btn-outline-primary btn-sm shopping-list-header-control icon-tooltip" title="{% t 'tooltip.close_list' %}" data-bs-toggle="modal" data-bs-target="#listCompleteModal">
                       {% t "shopping_list.close_list_button" %}
                     </button>
+                    {% endif %}
                   </div>
                 </div>
               </div>
@@ -178,12 +180,8 @@
   </div>
 </div>
 
-<!-- Lets the user close out the current list at any time, whether or
-     not it still has unpurchased or cancelled items (via the "Close
-     list" button), or in response to the "list complete"
-     suggestion once every item has been bought or cancelled. Always
-     present in the DOM (not conditionally rendered) so either the
-     button or a live WebSocket notification can open it. -->
+{% if can_close_shopping_list %}
+<!-- Available to admins before completion and for live completion notices. -->
 <div class="modal fade" id="listCompleteModal" tabindex="-1" aria-labelledby="listCompleteModalLabel" aria-hidden="true" data-bs-backdrop="static">
   <div class="modal-dialog">
     <div class="modal-content">
@@ -224,6 +222,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 </div>
 <script src="{% static 'shopping_list/fixed_actions.js' %}"></script>
 <script>

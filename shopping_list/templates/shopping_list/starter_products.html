@@ -1,55 +1,53 @@
-{% extends "base.html" %}
+{% extends "shopping_list/starter_catalogue_base.html" %}
 {% load i18n_json %}
-{% block content %}
-<div class="container py-3">
-  <h1 class="h3">{% t 'starter.products_title' %}</h1>
-  <p>{% t 'starter.products_help' %}</p>
-  <div class="d-flex flex-wrap gap-2 mb-3">
-    <button type="submit" form="starter-products-form" name="action" value="back" class="btn btn-outline-secondary">{% t 'starter.back' %}</button>
-    <button type="submit" form="starter-products-form" name="action" value="skip" class="btn btn-outline-secondary">{% t 'starter.skip_step' %}</button>
-    <button type="submit" form="starter-products-form" name="action" value="next" class="btn btn-outline-primary">{% t 'starter.next' %}</button>
+{% block step %}products{% endblock %}
+{% block title %}{% t 'starter.products_title' %}{% endblock %}
+{% block choices %}
+<p>{% t 'starter.products_draft_help' %}</p>
+{% for group in groups %}
+<fieldset class="border rounded p-3 mb-3" data-product-group="{{ group.key }}">
+  <legend class="h5">{{ group.name }}</legend>
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-toggle-products aria-pressed="false">{% if group.key %}{% t 'starter.select_products_category' %}{% else %}{% t 'starter.select_products_no_category' %}{% endif %}</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-clear-products>{% t 'starter.clear_selection' %}</button>
   </div>
-  <p>{% t 'starter.navigation_help' %}</p>
-  <form method="get" class="mb-3">
-    <label for="seed">{% t 'starter.collection' %}</label>
-    <select id="seed" name="seed" class="form-select">
-      {% for id, seed in seeds.items %}<option value="{{ id }}" {% if id == seed_id %}selected{% endif %}>{{ seed.name }}</option>{% endfor %}
-    </select>
-    <button class="btn btn-outline-primary mt-2" type="submit">{% t 'starter.show' %}</button>
-  </form>
-  <form method="post" id="starter-products-form">
-    {% csrf_token %}
-    <input type="hidden" name="seed" value="{{ seed_id }}">
-    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-    <p>{% t 'starter.adopt_help' %}</p>
-    {% for category in categories %}
-    <fieldset class="border rounded p-3 mb-3">
-      <legend class="h5">{{ category.name }}</legend>
-      <div class="form-check">
-        <input class="form-check-input" type="checkbox" name="adopted" value="{{ category.id }}" id="adopt-{{ category.id }}" {% if category.id in adopted %}checked{% endif %}>
-        <label class="form-check-label" for="adopt-{{ category.id }}">{% t 'starter.adopt' %}: {{ category.name }}</label>
-      </div>
-      {% for product in category.products %}
-      <div class="row align-items-center mt-2">
-        <div class="col-6">
-          <input type="checkbox" class="form-check-input" name="products" value="{{ product.id }}" id="product-{{ product.id }}" {% if product.id in selected %}checked{% endif %}>
-          <label for="product-{{ product.id }}">{{ product.name }}</label>
-        </div>
-        <div class="col-6">
-          <label class="visually-hidden" for="destination-{{ product.id }}">{% t 'starter.destination' %}: {{ product.name }}</label>
-          <select class="form-select" id="destination-{{ product.id }}" name="destination_{{ product.id }}">
-            {% for other in categories %}<option value="adopted:{{ other.id }}" {% if product.destination == "adopted:"|add:other.id %}selected{% endif %}>{{ other.name }}</option>{% endfor %}
-            {% for existing in existing_categories %}{% with existing_id=existing.pk|stringformat:"s" %}<option value="existing:{{ existing.pk }}" {% if product.destination == "existing:"|add:existing_id %}selected{% endif %}>{{ existing.category_name }}</option>{% endwith %}{% endfor %}
-            <option value="new:category" {% if product.destination == "new:category" %}selected{% endif %}>{% t 'starter.new_category' %}</option>
-          </select>
-        </div>
-      </div>
-      {% endfor %}
-    </fieldset>
+  <div class="ms-3" data-product-list>
+    {% for product in group.products %}
+    <div class="d-flex align-items-center gap-2 my-2 {% if not product.selected %}text-muted{% endif %}" data-product-id="{{ product.id }}">
+      <input type="checkbox" class="form-check-input flex-shrink-0" name="products" value="{{ product.id }}" id="product-{{ product.id }}" {% if product.selected %}checked{% endif %}>
+      <label class="flex-grow-1" for="product-{{ product.id }}">{{ product.name }}</label>
+      <select hidden name="destination_{{ product.id }}" aria-label="{% t 'starter.destination' %}: {{ product.name }}">
+        <option value="">{% t 'starter.no_category' %}</option>
+        {% for destination in groups %}{% if destination.key %}<option value="{{ destination.key }}" {% if destination.key == product.destination %}selected{% endif %}>{{ destination.name }}</option>{% endif %}{% endfor %}
+      </select>
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-destination-button {% if not product.selected %}disabled{% endif %}>{% if product.destination %}{% t 'starter.change_category' %}{% else %}{% t 'starter.choose_category' %}{% endif %}</button>
+    </div>
     {% endfor %}
-    <label for="new-category" class="form-label">{% t 'starter.new_category_name' %}</label>
-    <input id="new-category" class="form-control mb-3" name="new_category" value="{{ new_category }}" maxlength="50">
-    <button type="submit" name="action" value="import" class="btn btn-primary">{% t 'starter.add_products' %}</button>
-  </form>
+  </div>
+</fieldset>
+{% endfor %}
+{% endblock %}
+{% block actions %}
+<button type="button" class="btn btn-outline-secondary" data-toggle-page="products">{% t 'starter.select_products_page' %}</button>
+<button type="submit" class="btn btn-outline-secondary" name="action" value="skip_products" data-confirm="{% t 'starter.skip_products_confirm' %}">{% t 'starter.skip_products' %}</button>
+<button type="submit" class="btn btn-primary" name="action" value="finish" data-confirm="{% t 'starter.finish_catalogue_confirm' %}">{% t 'starter.save_catalogue' %}</button>
+{% endblock %}
+{% block chooser %}
+<div class="modal fade" id="starter-destination-modal" tabindex="-1" aria-labelledby="starter-destination-title" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header">
+      <h2 class="modal-title fs-5" id="starter-destination-title">{% t 'starter.choose_category' %}</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+    </div>
+    <div class="modal-body">
+      <p data-destination-product></p>
+      <label for="starter-destination-picker" class="form-label">{% t 'starter.destination' %}</label>
+      <select id="starter-destination-picker" class="form-select"></select>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'category_seed.cancel' %}</button>
+      <button type="button" class="btn btn-primary" data-destination-apply>{% t 'starter.use_category' %}</button>
+    </div>
+  </div></div>
 </div>
 {% endblock %}

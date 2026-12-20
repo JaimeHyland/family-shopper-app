@@ -66,7 +66,7 @@ class CategoryView(FamilyMembershipRequiredMixin, View):
         category = get_object_or_404(
             Category, slug=slug, family=request.family,
         )
-        if 'usual_shop' in request.POST and not is_family_admin(request):
+        if not is_family_admin(request):
             raise PermissionDenied
         form = CategoryForm(
             request.POST, instance=category, family=request.family,
@@ -115,6 +115,8 @@ class AddShopView(FamilyMembershipRequiredMixin, View):
 @method_decorator(login_required, name='dispatch')
 class AddCategoryView(FamilyMembershipRequiredMixin, View):
     def post(self, request, *args, **kwargs):
+        if not is_family_admin(request):
+            raise PermissionDenied
         form = CategoryForm(request.POST, family=request.family)
         if form.is_valid():
             category = form.save(commit=False)
@@ -133,6 +135,6 @@ class AddCategoryView(FamilyMembershipRequiredMixin, View):
                 'form': form,
                 'empty_category_form': CategoryForm(family=request.family),
                 'seed_collections': load_seed_lists(),
-                'can_import_categories': has_family_permission(request, 'can_add_catalogue'),
+                'can_import_categories': is_family_admin(request),
             },
         )
