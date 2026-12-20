@@ -7,11 +7,12 @@ from django.db import transaction
 from .models import Category, Family, FamilyMembership, Product, Shop
 from .seed_lists import load_seed_lists
 from .shop_seed_data import load_shop_collections
+from .templatetags.i18n_json import t
 
 
 @dataclass(frozen=True)
 class CategoryDestination:
-    # kind is "adopted", "new", or "existing"; key is a name or category PK.
+    # "adopted"/"new" use a name; "existing" uses a PK; "none" uses "".
     kind: str
     key: str | int
 
@@ -154,19 +155,26 @@ def import_products(user, family, collection_id, adopted, new_categories, assign
     for destination in assignments.values():
         if not isinstance(destination, CategoryDestination):
             raise ValidationError("Choose a destination category for each product.")
-        if destination.kind == "adopted" and destination.key not in adopted:
-            raise ValidationError("Adopt the destination category before using it.")
+        if destination.kind == "adopted" and destination.key not in source_categories:
+            raise ValidationError("Choose a category from the selected collection.")
+        if destination.kind == "none" and destination.key != "":
+            raise ValidationError("Choose a valid destination category.")
         if destination.kind == "new" and destination.key not in new_categories:
             raise ValidationError("Choose a confirmed new category.")
-        if destination.kind not in {"adopted", "new", "existing"}:
+        if destination.kind not in {"adopted", "new", "existing", "none"}:
             raise ValidationError("Choose a valid destination category.")
 
     result = ImportResult()
     with transaction.atomic():
         _require_permission(can_import_products, user, family, lock=True)
+        membership = _membership(user, family)
         destinations = {}
         for destination in assignments.values():
-            if destination.kind == "existing":
+            if destination.kind == "none" or (
+                destination.kind == "adopted" and destination.key not in adopted
+            ):
+                destinations[destination] = None
+            elif destination.kind == "existing":
                 if not isinstance(destination.key, int) or isinstance(destination.key, bool):
                     raise ValidationError("Choose a valid destination category.")
                 category = Category.objects.filter(
@@ -181,6 +189,11 @@ def import_products(user, family, collection_id, adopted, new_categories, assign
                     family=family, current=True, category_name__iexact=name,
                 ).order_by("pk").first()
                 if category is None:
+                    if not membership.is_family_admin:
+                        raise ValidationError(
+                            t("category_seed.admin_required"),
+                            code="category_admin_required",
+                        )
                     category = Category(family=family, creator=user, category_name=name)
                     category.full_clean()
                     category.save()

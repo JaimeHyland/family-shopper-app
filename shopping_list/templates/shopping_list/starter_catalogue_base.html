@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load i18n_json static %}
+{% block content %}
+<div class="container py-3" data-catalogue-wizard data-step="{% block step %}categories{% endblock %}">
+  <h1 class="h3">{% block title %}{% t 'starter.categories_title' %}{% endblock %}</h1>
+  <p>{% t 'starter.catalogue_draft_help' %}</p>
+  <div class="alert alert-danger" role="alert" data-draft-error {% if not error %}hidden{% endif %}>{{ error }}</div>
+  <form method="post" id="starter-catalogue-form">
+    {% csrf_token %}
+    <input type="hidden" name="confirm_choices" value="">
+    {% block choices %}{% endblock %}
+    <div class="shopping-list-fixed-actions">
+      <div class="container"><div class="col-lg-8 mx-auto shopping-list-fixed-actions-inner">
+        {% block actions %}{% endblock %}
+        <button type="submit" class="btn btn-outline-secondary" name="action" value="back">{% t 'starter.back' %}</button>
+      </div></div>
+    </div>
+  </form>
+</div>
+{% include "shopping_list/_starter_catalogue_guard.html" %}
+{% block chooser %}{% endblock %}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'shopping_list/fixed_actions.js' %}"></script>
+<script src="{% static 'shopping_list/starter_catalogue.js' %}?v={{ starter_choices_version }}"></script>
+{% endblock %}

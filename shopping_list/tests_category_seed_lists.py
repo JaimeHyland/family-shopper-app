@@ -92,8 +92,9 @@ class CategorySeedImportTests(CategorySeedFixture):
             self.assertEqual(method(other_url, payload).status_code, 404)
         self.membership.can_add_catalogue = True
         self.membership.save()
-        self.assertRedirects(self.client.post(self.url, payload), self.return_url,
-                             fetch_redirect_response=False)
+        for method in (self.client.get, self.client.post):
+            self.assertEqual(method(self.url, payload).status_code, 403)
+        self.assertFalse(Category.objects.filter(family=self.family).exists())
         self.assertFalse(Category.objects.filter(family=self.other).exists())
         self.assertFalse(Product.objects.exists())
 

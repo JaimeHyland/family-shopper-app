@@ -11,6 +11,7 @@ from django.core.exceptions import (
 from django.db import transaction
 
 from .models import Category, Family, FamilyMembership, Product
+from .templatetags.i18n_json import t
 
 
 SEED_DATA_DIR = Path(__file__).resolve().parent / "seed_data" / "products"
@@ -130,9 +131,10 @@ def import_seed_products(request, seed_id, selected_names):
     result = SeedImportResult()
     with transaction.atomic():
         family = Family.objects.select_for_update().get(pk=request.family.pk)
-        if not FamilyMembership.objects.filter(
+        membership = FamilyMembership.objects.filter(
             family=family, user=request.user,
-        ).exists():
+        ).first()
+        if membership is None:
             raise PermissionDenied("You are not a member of this family.")
         if not selected_names:
             return result
@@ -163,6 +165,11 @@ def import_seed_products(request, seed_id, selected_names):
                         category_name__iexact=category_data["name"],
                     ).order_by("-current", "pk").first()
                     if category is None:
+                        if not membership.is_family_admin:
+                            raise ValidationError(
+                                t("category_seed.admin_required"),
+                                code="category_admin_required",
+                            )
                         category = Category.objects.create(
                             family=family,
                             category_name=category_data["name"],

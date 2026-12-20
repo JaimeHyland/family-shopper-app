@@ -511,8 +511,11 @@ class CreateUpdateFamilyScopingTests(TwoFamilyTestCase):
 
 
 class CategoryEditTests(TwoFamilyTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin_a)
+
     def test_category_detail_get_renders_editable_form_with_current_values(self): # noqa
-        self.client.login(username="member_a", password="pass1234")
         response = self.client.get(
             self.url_a("category_detail", slug=self.category_a.slug),
         )
@@ -523,7 +526,6 @@ class CategoryEditTests(TwoFamilyTestCase):
         )
 
     def test_category_edit_saves_changes_and_redirects_to_category_list(self): # noqa
-        self.client.login(username="member_a", password="pass1234")
         response = self.client.post(
             self.url_a("category_detail", slug=self.category_a.slug),
             {"category_name": "Renamed Category", "notes": "Some notes"},
@@ -539,7 +541,6 @@ class CategoryEditTests(TwoFamilyTestCase):
             category_name="Other Category", family=self.family_a,
             creator=self.admin_a,
         )
-        self.client.login(username="member_a", password="pass1234")
         response = self.client.post(
             self.url_a("category_detail", slug=self.category_a.slug),
             {"category_name": "Other Category", "notes": ""},
@@ -548,6 +549,85 @@ class CategoryEditTests(TwoFamilyTestCase):
         self.assertEqual(response.status_code, 200)
         self.category_a.refresh_from_db()
         self.assertEqual(self.category_a.category_name, "Category A")
+
+
+class CategoryManagementPermissionTests(TwoFamilyTestCase):
+    def test_category_controls_are_admin_only_but_browsing_remains_available(self):
+        for user, delegated, allowed in (
+            (self.admin_a, False, True),
+            (self.member_a, False, False),
+            (self.member_a, True, False),
+        ):
+            FamilyMembership.objects.filter(
+                family=self.family_a, user=user,
+            ).update(can_add_catalogue=delegated, can_remove_catalogue=delegated)
+            self.client.force_login(user)
+            with self.subTest(user=user.username, delegated=delegated):
+                response = self.client.get(self.url_a("category_list"))
+                self.assertContains(response, self.category_a.category_name)
+                self.assertEqual(response.context["can_import_categories"], allowed)
+                for control in ('id="addCategoryModal"', 'id="categorySeedModal"'):
+                    if allowed:
+                        self.assertContains(response, control)
+                    else:
+                        self.assertNotContains(response, control)
+                response = self.client.get(self.url_a(
+                    "category_detail", slug=self.category_a.slug,
+                ))
+                self.assertContains(response, self.category_a.category_name)
+                controls = (
+                    'name="category_name"',
+                    self.url_a("category_delete", slug=self.category_a.slug),
+                )
+                for control in controls:
+                    if allowed:
+                        self.assertContains(response, control)
+                    else:
+                        self.assertNotContains(response, control)
+
+    def test_members_cannot_manage_categories_even_with_catalogue_permissions(self):
+        self.client.force_login(self.member_a)
+        for delegated in (False, True):
+            FamilyMembership.objects.filter(
+                family=self.family_a, user=self.member_a,
+            ).update(can_add_catalogue=delegated, can_remove_catalogue=delegated)
+            with self.subTest(delegated=delegated):
+                self.assertEqual(self.client.post(self.url_a("add_category"), {
+                    "category_name": "Forbidden category",
+                }).status_code, 403)
+                self.assertEqual(self.client.post(self.url_a(
+                    "category_detail", slug=self.category_a.slug,
+                ), {"category_name": "Forbidden rename"}).status_code, 403)
+                for method in (self.client.get, self.client.post):
+                    self.assertEqual(method(self.url_a(
+                        "category_delete", slug=self.category_a.slug,
+                    )).status_code, 403)
+                self.category_a.refresh_from_db()
+                self.product_a.refresh_from_db()
+                self.assertEqual(self.category_a.category_name, "Category A")
+                self.assertTrue(self.category_a.current)
+                self.assertEqual(self.product_a.category, self.category_a)
+                self.assertFalse(Category.objects.filter(
+                    family=self.family_a, category_name="Forbidden category",
+                ).exists())
+                self.assertEqual(self.client.get(
+                    self.url_a("category_list"),
+                ).status_code, 200)
+                self.assertEqual(self.client.get(self.url_a(
+                    "category_detail", slug=self.category_a.slug,
+                )).status_code, 200)
+
+    def test_category_restrictions_preserve_member_quantity_adjustments(self):
+        self.client.force_login(self.member_a)
+        url = self.url_a("shopping_list")
+        self.assertEqual(self.client.post(url, {
+            "action": "add_unit", "item_id": self.list_item_a.pk,
+        }).status_code, 200)
+        self.assertEqual(self.client.post(url, {
+            "action": "remove_unit", "item_id": self.list_item_a.pk,
+        }).status_code, 200)
+        status = _get_product_list_status(self.family_a, [self.product_a.pk])
+        self.assertEqual(status[self.product_a.pk]["list_total_quantity"], 1)
 
 
 class CatalogueFormFeedbackTests(TwoFamilyTestCase):
@@ -2004,13 +2084,13 @@ class ShopDeleteTests(TwoFamilyTestCase):
 class CategoryDeleteTests(TwoFamilyTestCase):
     def setUp(self):
         super().setUp()
+        self.client.force_login(self.admin_a)
         self.other_category_a = Category.objects.create(
             category_name="Other Category A", family=self.family_a,
             creator=self.admin_a,
         )
 
     def test_get_with_no_dependent_products_shows_plain_confirmation(self):
-        self.client.login(username="member_a", password="pass1234")
         response = self.client.get(
             self.url_a("category_delete", slug=self.other_category_a.slug),
         )
@@ -2019,7 +2099,6 @@ class CategoryDeleteTests(TwoFamilyTestCase):
         self.assertEqual(list(response.context["affected_products"]), [])
 
     def test_get_lists_products_using_this_category(self):
-        self.client.login(username="member_a", password="pass1234")
         response = self.client.get(
             self.url_a("category_delete", slug=self.category_a.slug),
         )
@@ -2027,7 +2106,6 @@ class CategoryDeleteTests(TwoFamilyTestCase):
         self.assertIn(self.product_a, response.context["affected_products"])
 
     def test_deleting_category_with_no_dependents_just_deactivates_it(self):
-        self.client.login(username="member_a", password="pass1234")
         response = self.client.post(
             self.url_a("category_delete", slug=self.other_category_a.slug),
         )
@@ -2037,7 +2115,6 @@ class CategoryDeleteTests(TwoFamilyTestCase):
         self.assertFalse(self.other_category_a.current)
 
     def test_reassigning_dependent_products_to_another_category(self):
-        self.client.login(username="member_a", password="pass1234")
         response = self.client.post(
             self.url_a("category_delete", slug=self.category_a.slug),
             {
@@ -2053,7 +2130,6 @@ class CategoryDeleteTests(TwoFamilyTestCase):
         self.assertFalse(self.category_a.current)
 
     def test_leaving_dependent_products_with_no_category(self):
-        self.client.login(username="member_a", password="pass1234")
         response = self.client.post(
             self.url_a("category_delete", slug=self.category_a.slug),
             {f"reassign_category_{self.product_a.id}": ""},
@@ -2064,7 +2140,6 @@ class CategoryDeleteTests(TwoFamilyTestCase):
         self.assertIsNone(self.product_a.category)
 
     def test_cannot_reassign_dependent_product_to_another_familys_category(self): # noqa
-        self.client.login(username="member_a", password="pass1234")
         self.client.post(
             self.url_a("category_delete", slug=self.category_a.slug),
             {f"reassign_category_{self.product_a.id}": self.category_b.id},
@@ -2074,7 +2149,6 @@ class CategoryDeleteTests(TwoFamilyTestCase):
         self.assertIsNone(self.product_a.category)
 
     def test_cross_family_category_delete_returns_404(self):
-        self.client.login(username="member_a", password="pass1234")
         response = self.client.get(
             self.url_a("category_delete", slug=self.category_b.slug),
         )
@@ -3940,6 +4014,32 @@ class ProductCatalogueQuantityDisplayTests(TwoFamilyTestCase):
 
 
 class ShoppingListClosingPermissionTests(TwoFamilyTestCase):
+    def test_close_controls_are_admin_only(self):
+        for user, allowed in ((self.admin_a, True), (self.member_a, False)):
+            self.client.force_login(user)
+            with self.subTest(user=user.username):
+                response = self.client.get(self.url_a("shopping_list"))
+                self.assertEqual(response.context["can_close_shopping_list"], allowed)
+                for control in (
+                    'data-bs-target="#listCompleteModal"',
+                    'id="close-list-form"',
+                ):
+                    if allowed:
+                        self.assertContains(response, control)
+                    else:
+                        self.assertNotContains(response, control)
+                self.assertContains(response, 'id="buy-my-basket-btn"')
+
+    def test_rendered_close_controls_follow_the_server_policy(self):
+        self.client.force_login(self.admin_a)
+        with patch(
+            "shopping_list.views.can_close_shopping_list", return_value=False,
+        ) as policy:
+            response = self.client.get(self.url_a("shopping_list"))
+        policy.assert_called_once()
+        self.assertNotContains(response, 'id="close-list-form"')
+        self.assertNotContains(response, 'data-bs-target="#listCompleteModal"')
+
     def test_policy_requires_a_current_family_admin_membership(self):
         for role, expected in (
             (FamilyMembership.Role.ADMIN, True),

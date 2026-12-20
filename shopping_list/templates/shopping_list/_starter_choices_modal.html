@@ -1,0 +1,19 @@
+{% load i18n_json %}
+<div class="modal fade" id="starter-choices-modal" tabindex="-1" aria-labelledby="starter-choices-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="starter-choices-title">{% t 'starter.confirm_choices_title' %}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% t 'shopping_list.close_modal.close_aria' %}"></button>
+      </div>
+      <div class="modal-body">
+        <p>{% t 'starter.confirm_choices_message' %}</p>
+        <ul data-wizard-choice-list></ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% t 'category_seed.cancel' %}</button>
+        <button type="button" class="btn btn-primary" data-wizard-confirm>{% t 'starter.confirm_choices_button' %}</button>
+      </div>
+    </div>
+  </div>
+</div>

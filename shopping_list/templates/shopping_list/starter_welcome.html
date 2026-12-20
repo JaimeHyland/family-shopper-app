@@ -1,13 +1,17 @@
 {% extends "base.html" %}
-{% load i18n_json %}
+{% load i18n_json static %}
 {% block content %}
-<div class="container py-3">
+<div class="container py-3" data-catalogue-wizard data-step="welcome">
   <h1 class="h3">{% t 'starter.welcome_title' %}</h1>
   <p>{% t 'starter.welcome_setup' %}</p>
   <p>{% t 'starter.welcome_plain' %}</p>
   <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-primary" href="{% url 'starter_products' family_slug=request.family.slug %}">{% t 'starter.start_setup' %}</a>
+    <a class="btn btn-primary" href="{% url 'starter_categories' family_slug=request.family.slug %}">{% t 'starter.start_setup' %}</a>
     <a class="btn btn-outline-secondary" href="{% url 'shopping_list' family_slug=request.family.slug %}">{% t 'starter.skip_setup' %}</a>
   </div>
 </div>
+{% include "shopping_list/_starter_catalogue_guard.html" %}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'shopping_list/starter_catalogue.js' %}?v={{ starter_choices_version }}"></script>
 {% endblock %}

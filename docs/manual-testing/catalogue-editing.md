@@ -54,5 +54,25 @@ with an administrator and an ordinary member. Check at 320px and 1440px widths.
    immediately.
 6. As the ordinary member, use the same info icons, including keyboard
    activation. Details are readable, but edit fields, Save and Delete are
-   absent, as on Product details. This changes presentation only; existing
-   server-side permissions are not changed by this task.
+   absent, as on Product details.
+
+## Product-category permissions
+
+1. As an administrator, create and rename a category. Delete an unused
+   category, then one containing products: check reassignment to another
+   category and leaving products uncategorised. Deleted categories become
+   inactive; products are not deleted.
+2. As an ordinary member, browse Categories and category details. New category,
+   seed-category import, rename and Delete controls are absent. Direct create,
+   edit and delete requests are refused without changing any category or product.
+   Repeat after granting both catalogue permissions: the restrictions remain.
+3. With delegated catalogue-add permission, import starter products into an
+   existing category or without a category. The product picker offers existing
+   destinations and an uncategorised choice, but no
+   category adoption or creation controls. Existing-category selection for
+   ordinary permitted product operations remains available.
+4. Try a legacy product seed import containing one product whose category exists
+   and another whose category is missing. An explanation says only admins can
+   create categories and nothing was imported. Neither product is added, the
+   missing category is not created, and selected products remain selected.
+   As an administrator, the same import can create the missing category.

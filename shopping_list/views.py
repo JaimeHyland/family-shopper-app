@@ -967,6 +967,7 @@ class ShoppingListView(FamilyMembershipRequiredMixin, View):
             'shops': shops,
             'open_list': open_list,
             'show_completion_suggestion': show_completion_suggestion,
+            'can_close_shopping_list': can_close_shopping_list(request),
             'list_item_count': list_item_count,
             'has_basket_items': has_basket_items,
             }
@@ -1426,7 +1427,7 @@ class CategoryListView(FamilyMembershipRequiredMixin, View):
                 'form': form,
                 'empty_category_form': form,
                 'seed_collections': load_seed_lists(),
-                'can_import_categories': has_family_permission(request, 'can_add_catalogue'),
+                'can_import_categories': is_family_admin(request),
             }
         )
 
@@ -1560,6 +1561,8 @@ class CategoryDeleteView(FamilyMembershipRequiredMixin, View):
         category = get_object_or_404(
             Category, slug=slug, family=request.family,
         )
+        if not is_family_admin(request):
+            raise PermissionDenied
         affected_products = Product.objects.filter(
             family=request.family, category=category, current=True,
         ).order_by('product_name')
@@ -1581,6 +1584,8 @@ class CategoryDeleteView(FamilyMembershipRequiredMixin, View):
         category = get_object_or_404(
             Category, slug=slug, family=request.family,
         )
+        if not is_family_admin(request):
+            raise PermissionDenied
         affected_products = Product.objects.filter(
             family=request.family, category=category, current=True,
         )

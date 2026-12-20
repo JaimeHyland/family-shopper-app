@@ -126,7 +126,8 @@ class StarterImportBackendTests(TestCase):
         for destination in (
             CategoryDestination("existing", foreign.pk),
             CategoryDestination("existing", "not-a-number"),
-            CategoryDestination("adopted", "Fruit"),
+            CategoryDestination("adopted", "Not a source category"),
+            CategoryDestination("none", "unexpected"),
         ):
             with self.subTest(destination=destination):
                 with self.assertRaises(ValidationError):
@@ -153,6 +154,36 @@ class StarterImportBackendTests(TestCase):
         with self.assertRaises(ValidationError):
             import_shops(self.user, self.family, "invalid", [])
         self.assertFalse(Shop.objects.exists())
+
+    def test_unselected_starter_categories_import_products_uncategorised(self):
+        existing = Category.objects.create(family=self.family, category_name="Vegetables")
+        result = import_products(
+            self.user, self.family, self.product_id, ["Fruit"], [], {
+                "Potatoes": CategoryDestination("adopted", "Vegetables"),
+                "Milk": CategoryDestination("none", ""),
+                "Apples": CategoryDestination("adopted", "Fruit"),
+            },
+        )
+        products = {product.product_name: product for product in result.created}
+        self.assertIsNone(products["Potatoes"].category)
+        self.assertIsNone(products["Milk"].category)
+        self.assertEqual(products["Apples"].category.category_name, "Fruit")
+        self.assertEqual(len(result.categories_created), 1)
+        existing.refresh_from_db()
+        self.assertTrue(existing.current)
+
+    def test_delegated_import_supports_uncategorised_products_without_categories(self):
+        self.other_membership.can_add_catalogue = True
+        self.other_membership.save()
+        result = import_products(
+            self.user, self.other, self.product_id, [], [], {
+                "Potatoes": CategoryDestination("adopted", "Vegetables"),
+                "Milk": CategoryDestination("none", ""),
+            },
+        )
+        self.assertEqual(len(result.created), 2)
+        self.assertTrue(all(product.category_id is None for product in result.created))
+        self.assertFalse(Category.objects.filter(family=self.other).exists())
 
     def test_existing_names_are_reused_without_case_duplicates(self):
         category = Category.objects.create(family=self.family, category_name="vegetables")
@@ -190,8 +221,9 @@ class StarterImportBackendTests(TestCase):
             shop_candidates(self.user, self.other, self.shop_id)
         with self.assertRaises(PermissionDenied):
             import_shops(self.user, self.other, self.shop_id, [])
-        import_products(self.user, self.other, self.product_id, ["Fruit"], [], {})
-        self.assertTrue(Category.objects.filter(family=self.other, category_name="Fruit").exists())
+        with self.assertRaisesMessage(ValidationError, "Only family admins"):
+            import_products(self.user, self.other, self.product_id, ["Fruit"], [], {})
+        self.assertFalse(Category.objects.filter(family=self.other).exists())
         self.assertFalse(Category.objects.filter(family=self.family).exists())
         outsider = User.objects.create_user(username="starter_outsider")
         with self.assertRaises(PermissionDenied):
@@ -200,6 +232,38 @@ class StarterImportBackendTests(TestCase):
             import_products(outsider, self.family, self.product_id, [], [], {})
         with self.assertRaises(PermissionDenied):
             import_shops(outsider, self.family, self.shop_id, [])
+
+    def test_delegated_import_reuses_categories_but_cannot_create_them(self):
+        self.other_membership.can_add_catalogue = True
+        self.other_membership.save()
+        existing = Category.objects.create(family=self.other, category_name="vegetables")
+        for adopted, new_categories, assignments in (
+            (["Vegetables", "Fruit"], [], {
+                "Potatoes": CategoryDestination("existing", existing.pk),
+            }),
+            ([], ["New category"], {
+                "Potatoes": CategoryDestination("existing", existing.pk),
+                "Milk": CategoryDestination("new", "New category"),
+            }),
+        ):
+            with self.subTest(adopted=adopted, new_categories=new_categories):
+                with self.assertRaises(ValidationError) as raised:
+                    import_products(
+                        self.user, self.other, self.product_id,
+                        adopted, new_categories, assignments,
+                    )
+                self.assertEqual(raised.exception.code, "category_admin_required")
+                self.assertEqual(Category.objects.filter(family=self.other).count(), 1)
+                self.assertFalse(Product.objects.filter(family=self.other).exists())
+        result = import_products(
+            self.user, self.other, self.product_id, ["Vegetables"], [], {
+                "Potatoes": CategoryDestination("adopted", "Vegetables"),
+                "Milk": CategoryDestination("existing", existing.pk),
+            },
+        )
+        self.assertEqual(len(result.created), 2)
+        self.assertEqual(result.categories_created, [])
+        self.assertTrue(all(product.category_id == existing.pk for product in result.created))
 
     def test_registration_founder_can_import_both_types(self):
         registration = request_family_admin_registration(

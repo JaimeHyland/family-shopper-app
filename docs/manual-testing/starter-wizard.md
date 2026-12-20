@@ -1,32 +1,63 @@
 # Starter-data wizard
 
-Use an isolated development test family and apply the pending migration only
-after confirming the database. Test in English, German and Spanish.
+Use a disposable local family and its founder. Do not send real emails or use
+production data. Repeat the category/product controls in EN, DE and ES.
 
-1. Complete solo and family signup via the email link. Each opens the starter
-   welcome page; ordinary sign-in still opens the usual destination. Choose
-   “Skip setup” and confirm that the new family's shopping list opens without
-   imported categories, products or shops.
-2. Reopen setup and start it. Select products, categories and destinations,
-   then choose “Skip this step” and cancel. Confirm all selections remain.
-   Confirm the skip next time, go back from Shops, and verify that the
-   selections remain and nothing was imported. Use Next to return to Shops.
-   Select branches, cancel the shop skip and verify the selections remain.
-   Confirm the skip and verify that no starter data was imported. Reopen the
-   Products and Shops seed pickers from their catalogue pages.
-3. With a fresh family, choose each product collection; all products start
-   unchecked. Adopt a category without products, then assign products to an
-   adopted, existing and new category. Confirm only the choices are added.
-4. Review the new products, edit a name and notes, return to review, then
-   continue. Reimport the same seed: the edited product is preserved but its
-   original generic name may be imported again.
-5. Choose a shop collection and select a branch; verify category, chain and
-   address, and check that only the selected branch is added. Reopen the picker
-   from Shops and check that the imported branch is marked as already added.
-6. On usual shops, apply an added shop to selected categories, then replace and
-   clear it. From Categories, edit an individual usual shop. A newly added item
-   uses its explicit shop, then product default, then category usual shop.
-   Existing list items must not change when the category is updated.
-7. Retire a usual shop: its category preference clears and old list items retain
-   their historical shop. Cross-family and retired shops cannot be selected.
-   A member with manual shop-add permission but no admin role cannot import shops.
+1. Open starter setup. Start opens **Choose categories**, not products. Choose a
+   dataset and select some categories. Under **Create your own custom category**,
+   enter a name in the one-line field and press **Create** (or Enter).
+   The category appears checked below a separator from the starter categories;
+   the heading changes to **Create another custom category**. Create a second
+   category; reject blank or duplicate names without submitting the wizard.
+   Custom checkboxes participate in Select all/Deselect all, and unticked custom
+   entries survive refresh and Back/Next but are not imported.
+   The category footer selects/deselects only enabled, visible entries, including
+   from a partial selection. Continuing with no categories is allowed.
+2. Next opens **Choose products** using the same dataset. Nothing has yet been
+   imported. Selected starter categories have their original products. Skip
+   Fruit and Vegetables and add `Fruit & Vegetables`: Apples and Potatoes must
+   remain in **No category**, below all selected/custom category groups.
+3. Unticked rows are muted, with usable checkboxes and disabled category buttons.
+   Tick a product: its button enables and says **Change category** if assigned,
+   otherwise **Choose category**. Open it: only selected starter categories and
+   custom categories are offered (plus No category); an unassigned product has
+   no preselected option.
+4. Change an assigned and an unassigned product's destination. Apply immediately
+   moves the still-ticked row into that group. Cancel/X/Escape leaves it unchanged
+   and returns focus. Untick and retick: assignment/group stay unchanged, while
+   row styling and button availability follow the tick.
+5. Test each group's Select all/Deselect all toggle and adjacent Clear selection
+   button: partial/all/none selections and disabled/Already added entries.
+   The No category toggle says Select/Deselect all products with no category.
+   Clear selection affects only that group and is disabled when nothing eligible
+   is selected. Test the product footer too, including hidden entries. A move
+   updates both groups' controls; an empty group's toggle is disabled. None of
+   these buttons submits or imports anything.
+6. Refresh both pages after edits. Use Back from products, change categories,
+   then Next: product ticks and valid assignments survive. Remove a destination:
+   affected products retain their ticks but move to No category. Change the
+   dataset: cancellation retains the draft; confirmation starts its new draft.
+7. With draft choices, follow a menu link outside setup. Cancel the warning:
+   all choices remain. Confirm exit: nothing is imported, and reopening setup
+   starts fresh. Repeat from the welcome page after Back. Try an address-bar
+   departure or tab close: the browser's native warning appears where supported;
+   cancel retains the draft, while confirmed departure discards it. Refresh
+   must retain choices. Check browser Back/Forward too.
+8. Tick products, then **Skip products**. Read the explanation about saving
+   categories only and returning through the menu or adding products manually.
+   Cancel keeps all choices. Confirm saves only the chosen categories, imports
+   no products (even ticked ones), and continues to Shops.
+9. In a fresh draft, finish normally. Cancel confirmation first; nothing is
+   saved. Confirm: categories and only ticked products are imported together
+   with their displayed destinations, and Shops opens. Unticked assignments
+   must not import products. Reopening must not restore the completed draft.
+10. As a delegated catalogue member, verify category management remains unavailable,
+    while proceeding without categories and importing uncategorised products works.
+    Direct forged or foreign destination requests must not import anything.
+11. Shops: select branches; confirm Back/Next imports them and cancelled navigation
+    does not. Skip still has its confirmation. Already-added branches stay disabled.
+    Usual shops: confirm navigation saves preferences; retired/foreign shops and
+    foreign categories are refused. Existing list items keep historical shops.
+
+Later chooser revisits (supplement versus overwrite) are not specified by this
+change. Do not treat either policy as an acceptance criterion here.
