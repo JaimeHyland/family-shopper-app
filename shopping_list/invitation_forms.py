@@ -6,16 +6,49 @@ registration_forms.py's conventions.
 from django import forms
 
 
-class InviteByEmailForm(forms.Form):
+class InvitePermissionsForm(forms.Form):
+    """Optional catalogue and shop permissions for an invited member."""
+
+    auto_id_pattern = "id_invite_%s"
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("auto_id", self.auto_id_pattern)
+        super().__init__(*args, **kwargs)
+
+    can_add_catalogue = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    can_remove_catalogue = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    can_add_shops = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    can_remove_shops = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+
+
+class InviteByEmailForm(InvitePermissionsForm):
     """Admin-side: invite a new member by email."""
 
+    auto_id_pattern = "id_email_%s"
+
     email = forms.EmailField()
+    make_family_admin = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
 
     def clean_email(self):
         return self.cleaned_data["email"].strip().lower()
 
 
-class InviteWithoutEmailForm(forms.Form):
+class InviteWithoutEmailForm(InvitePermissionsForm):
     """
     Admin-side: invite a new member by picking their family-local
     display name and an initial password -- no email, and no technical
@@ -23,6 +56,8 @@ class InviteWithoutEmailForm(forms.Form):
     generated internally (see invitations._generate_internal_username)
     -- neither the admin nor the invitee ever needs to choose or see it.
     """
+
+    auto_id_pattern = "id_no_email_%s"
 
     display_name = forms.CharField(max_length=100)
     initial_password = forms.CharField(

@@ -6,10 +6,17 @@
   <p>{% t 'starter.welcome_setup' %}</p>
   <p>{% t 'starter.welcome_plain' %}</p>
   <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-primary" href="{% url 'starter_categories' family_slug=request.family.slug %}">{% t 'starter.start_setup' %}</a>
+    <a class="btn btn-primary" href="{% url 'starter_categories' family_slug=request.family.slug %}{% if signup_setup %}?signup=1{% endif %}">{% t 'starter.start_setup' %}</a>
+    {% if signup_setup %}
+    <button class="btn btn-outline-secondary" type="submit" form="skip-signup-setup">{% t 'starter.skip_setup' %}</button>
+    {% else %}
     <a class="btn btn-outline-secondary" href="{% url 'shopping_list' family_slug=request.family.slug %}">{% t 'starter.skip_setup' %}</a>
+    {% endif %}
   </div>
 </div>
+{% if signup_setup %}
+<form id="skip-signup-setup" method="post" action="{% url 'starter_finish_signup' family_slug=request.family.slug %}">{% csrf_token %}</form>
+{% endif %}
 {% include "shopping_list/_starter_catalogue_guard.html" %}
 {% endblock %}
 {% block extra_js %}

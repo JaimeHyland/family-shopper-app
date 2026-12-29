@@ -19,6 +19,7 @@ from django.views import View
 from .emails import send_registration_verification_email
 from .models import FamilyMembership
 from .navigation import FAMILY_NAVIGATION_DESTINATIONS
+from .signup_setup import start_signup_setup
 from .templatetags.i18n_json import t
 from .registration import (
     AmbiguousEmailOwnershipError,
@@ -368,8 +369,12 @@ class RegistrationCompletionView(View):
                 request, "Welcome! Your account has been created.",
             )
         request.session.pop("registration_contact", None)
+        if result.family.is_solo:
+            return redirect("shopping_list", family_slug=result.family.slug)
+        start_signup_setup(request, result.family)
         return redirect(
-            "starter_welcome", family_slug=result.family.slug,
+            reverse("starter_welcome", kwargs={"family_slug": result.family.slug})
+            + "?signup=1",
         )
 
     def _post_existing_user(self, request, token, pending):

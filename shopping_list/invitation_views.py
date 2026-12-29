@@ -31,6 +31,7 @@ from .invitation_forms import (
 )
 from .invitations import (
     AmbiguousEmailOwnershipError,
+    InvitationAuthorityRevokedError,
     InvalidInvitationTokenError,
     InvitationAuthorizationError,
     InvitationConflictError,
@@ -44,6 +45,8 @@ from .invitations import (
 )
 from .models import FamilyMembership
 from .registration import find_existing_user_for_email
+from .signup_setup import SIGNUP_SETUP_KEY, is_signup_founder
+from .templatetags.i18n_json import t
 from .views import FamilyMembershipRequiredMixin
 
 logger = logging.getLogger(__name__)
@@ -58,17 +61,36 @@ class InviteMemberView(FamilyMembershipRequiredMixin, View):
     invitation-only (there is no self-service "join this family" path).
     """
 
+    def _wizard(self, request):
+        return request.resolver_match.url_name == "starter_invite"
+
+    def _render(self, request, email_form, no_email_form):
+        return render(request, "shopping_list/invite_member.html", {
+            "email_form": email_form,
+            "no_email_form": no_email_form,
+            "signup_setup": self._wizard(request),
+            "signup_invited": request.session.get(SIGNUP_SETUP_KEY, {}).get("invited", False),
+        })
+
+    def _success_redirect(self, request):
+        if self._wizard(request):
+            state = request.session[SIGNUP_SETUP_KEY]
+            request.session[SIGNUP_SETUP_KEY] = {**state, "invited": True}
+            return redirect("starter_invite", family_slug=request.family.slug)
+        return redirect("family_members", family_slug=request.family.slug)
+
     def get(self, request, *args, **kwargs):
         if not is_family_admin(request):
             raise PermissionDenied
-        return render(request, "shopping_list/invite_member.html", {
-            "email_form": InviteByEmailForm(),
-            "no_email_form": InviteWithoutEmailForm(),
-        })
+        if self._wizard(request) and not is_signup_founder(request):
+            return redirect("shopping_list", family_slug=request.family.slug)
+        return self._render(request, InviteByEmailForm(), InviteWithoutEmailForm())
 
     def post(self, request, *args, **kwargs):
         if not is_family_admin(request):
             raise PermissionDenied
+        if self._wizard(request) and not is_signup_founder(request):
+            return redirect("shopping_list", family_slug=request.family.slug)
 
         method = request.POST.get("method")
         if method == "email":
@@ -81,29 +103,30 @@ class InviteMemberView(FamilyMembershipRequiredMixin, View):
         form = InviteByEmailForm(request.POST)
         no_email_form = InviteWithoutEmailForm()
         if not form.is_valid():
-            return render(request, "shopping_list/invite_member.html", {
-                "email_form": form, "no_email_form": no_email_form,
-            })
+            return self._render(request, form, no_email_form)
 
         try:
             result = invite_member_by_email(
                 family=request.family, email=form.cleaned_data["email"],
                 invited_by=request.user,
+                can_add_catalogue=form.cleaned_data["can_add_catalogue"],
+                can_remove_catalogue=form.cleaned_data["can_remove_catalogue"],
+                can_add_shops=form.cleaned_data["can_add_shops"],
+                can_remove_shops=form.cleaned_data["can_remove_shops"],
+                make_family_admin=form.cleaned_data["make_family_admin"],
             )
+        except InvitationAuthorizationError as exc:
+            raise PermissionDenied from exc
         except InvitationConflictError as exc:
             form.add_error(None, str(exc))
-            return render(request, "shopping_list/invite_member.html", {
-                "email_form": form, "no_email_form": no_email_form,
-            })
+            return self._render(request, form, no_email_form)
         except AmbiguousEmailOwnershipError:
             form.add_error(
                 None,
                 "This email address can't be checked automatically. "
                 "Please contact support.",
             )
-            return render(request, "shopping_list/invite_member.html", {
-                "email_form": form, "no_email_form": no_email_form,
-            })
+            return self._render(request, form, no_email_form)
 
         if result is None:
             messages.error(
@@ -112,9 +135,7 @@ class InviteMemberView(FamilyMembershipRequiredMixin, View):
                 "this family. Please try again in a moment, or check "
                 "with the family if they've already received one.",
             )
-            return render(request, "shopping_list/invite_member.html", {
-                "email_form": form, "no_email_form": no_email_form,
-            })
+            return self._render(request, form, no_email_form)
 
         try:
             send_member_invitation_email(
@@ -128,40 +149,39 @@ class InviteMemberView(FamilyMembershipRequiredMixin, View):
                 "We couldn't send the invitation email just now. "
                 "Please try again.",
             )
-            return render(request, "shopping_list/invite_member.html", { # noqa
-                "email_form": form, "no_email_form": no_email_form,
-            })
+            return self._render(request, form, no_email_form)
 
         messages.success(
             request, f"Invitation sent to {form.cleaned_data['email']}.",
         )
-        return redirect("family_members", family_slug=request.family.slug)
+        return self._success_redirect(request)
 
     def _invite_without_email(self, request):
         form = InviteWithoutEmailForm(request.POST)
         email_form = InviteByEmailForm()
         if not form.is_valid():
-            return render(request, "shopping_list/invite_member.html", {
-                "email_form": email_form, "no_email_form": form,
-            })
+            return self._render(request, email_form, form)
 
         try:
             membership = invite_member_without_email(
                 family=request.family,
+                invited_by=request.user,
                 display_name=form.cleaned_data["display_name"],
                 initial_password=form.cleaned_data["initial_password"],
+                can_add_catalogue=form.cleaned_data["can_add_catalogue"],
+                can_remove_catalogue=form.cleaned_data["can_remove_catalogue"],
+                can_add_shops=form.cleaned_data["can_add_shops"],
+                can_remove_shops=form.cleaned_data["can_remove_shops"],
             )
+        except InvitationAuthorizationError as exc:
+            raise PermissionDenied from exc
         except InvitationConflictError as exc:
             form.add_error(None, str(exc))
-            return render(request, "shopping_list/invite_member.html", {
-                "email_form": email_form, "no_email_form": form,
-            })
+            return self._render(request, email_form, form)
         except PasswordPolicyError as exc:
             for message in exc.messages:
                 form.add_error("initial_password", message)
-            return render(request, "shopping_list/invite_member.html", {
-                "email_form": email_form, "no_email_form": form,
-            })
+            return self._render(request, email_form, form)
 
         login_url = request.build_absolute_uri(
             reverse(
@@ -176,7 +196,7 @@ class InviteMemberView(FamilyMembershipRequiredMixin, View):
             "their display name and be asked to change the password on "
             "first login.",
         )
-        return redirect("family_members", family_slug=request.family.slug)
+        return self._success_redirect(request)
 
 
 class MemberInvitationCompletionView(View):
@@ -263,6 +283,11 @@ class MemberInvitationCompletionView(View):
             return render(request, "invitations/accept_new_user.html", {
                 "form": form, "family_name": pending.family.name,
             })
+        except InvitationAuthorityRevokedError:
+            form.add_error(None, t("invite.authority_revoked"))
+            return render(request, "invitations/accept_new_user.html", {
+                "form": form, "family_name": pending.family.name,
+            })
         except InvitationConflictError as exc:
             form.add_error(None, str(exc))
             return render(request, "invitations/accept_new_user.html", {
@@ -296,6 +321,11 @@ class MemberInvitationCompletionView(View):
             return render(
                 request, "registration/invalid_token.html", status=400,
             )
+        except InvitationAuthorityRevokedError:
+            form.add_error(None, t("invite.authority_revoked"))
+            return render(request, "invitations/accept_existing_user.html", {
+                "form": form, "family_name": pending.family.name,
+            })
         except InvitationAuthorizationError:
             return self._wrong_account_response(request)
         except InvitationConflictError as exc:

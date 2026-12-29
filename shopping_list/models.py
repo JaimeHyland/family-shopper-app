@@ -328,10 +328,9 @@ class PendingFamilyAdminRegistration(models.Model):
 class PendingFamilyMemberInvitation(models.Model):
     """
     A not-yet-accepted invitation for someone to join an EXISTING family
-    as an ordinary member, sent by one of that family's admins. Mirrors
-    PendingFamilyAdminRegistration's token/expiry/supersede pattern, but
-    always resolves to a MEMBER (never ADMIN) role in an existing Family
-    rather than creating a new one.
+    with the saved membership role and permissions, sent by one of that
+    family's admins. Mirrors PendingFamilyAdminRegistration's
+    token/expiry/supersede pattern without creating a new Family.
     """
     family = models.ForeignKey(
         Family,
@@ -339,6 +338,11 @@ class PendingFamilyMemberInvitation(models.Model):
         related_name="pending_invitations",
     )
     email = models.EmailField()
+    can_add_catalogue = models.BooleanField(default=False)
+    can_remove_catalogue = models.BooleanField(default=False)
+    can_add_shops = models.BooleanField(default=False)
+    can_remove_shops = models.BooleanField(default=False)
+    make_family_admin = models.BooleanField(default=False)
     invited_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

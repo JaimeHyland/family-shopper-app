@@ -5,6 +5,7 @@
   <h1 class="h3">{% t 'starter.usual_title' %}</h1>
   <p>{% t 'starter.usual_help' %}</p>
   <form method="get" class="mb-3">
+    {% if signup_setup %}<input type="hidden" name="signup" value="1">{% endif %}
     <label for="suggestion-shop" class="form-label">{% t 'starter.suggestion_shop' %}</label>
     {{ suggestion_form.shop }}
     <button class="btn btn-outline-primary mt-2" type="submit">{% t 'starter.show_suggestions' %}</button>
@@ -24,7 +25,7 @@
   </form>
   <ul class="mt-3">{% for category in categories %}<li>{{ category.category_name }}: {{ category.usual_shop|default:"—" }}</li>{% endfor %}</ul>
   <button type="submit" form="starter-usual-shops-form" name="action" value="back" class="btn btn-outline-secondary">{% t 'starter.back' %}</button>
-  <button type="submit" form="starter-usual-shops-form" name="action" value="next" class="btn btn-secondary">{% t 'starter.finish' %}</button>
+  <button type="submit" form="starter-usual-shops-form" name="action" value="next" class="btn btn-secondary">{% if signup_setup %}{% t 'starter.invite_title' %}{% else %}{% t 'starter.finish' %}{% endif %}</button>
 </div>
 {% include "shopping_list/_starter_choices_modal.html" %}
 {% endblock %}

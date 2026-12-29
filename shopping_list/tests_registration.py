@@ -677,7 +677,7 @@ class SoloRegistrationRequestViewTests(TestCase):
         family = Family.objects.get(name="Solo Applicant")
         self.assertRedirects(
             response,
-            reverse("starter_welcome", kwargs={"family_slug": family.slug}),
+            reverse("shopping_list", kwargs={"family_slug": family.slug}),
         )
         self.assertEqual(family.memberships.count(), 1)
         self.assertTrue(family.is_solo)
@@ -1023,17 +1023,21 @@ class RegistrationCompletionViewTests(TestCase):
                 )
                 user = User.objects.get(email=data["email"])
                 membership = FamilyMembership.objects.get(user=user)
-                self.assertRedirects(
-                    response,
-                    reverse("starter_welcome", kwargs={"family_slug": membership.family.slug}),
-                )
                 shopping_list_url = reverse("shopping_list", kwargs={
                     "family_slug": membership.family.slug,
                 })
-                self.assertContains(
-                    visitor.get(response["Location"]),
-                    f'href="{shopping_list_url}"',
+                destination = (
+                    shopping_list_url if kind == "solo" else
+                    reverse("starter_welcome", kwargs={
+                        "family_slug": membership.family.slug,
+                    }) + "?signup=1"
                 )
+                self.assertRedirects(response, destination)
+                if kind == "family":
+                    self.assertContains(visitor.get(response["Location"]), reverse(
+                        "starter_finish_signup",
+                        kwargs={"family_slug": membership.family.slug},
+                    ))
                 self.assertEqual(visitor.get(shopping_list_url).status_code, 200)
 
     def _request_registration(self, email="complete@example.com", family_name="Complete Family"): # noqa
@@ -1140,7 +1144,7 @@ class RegistrationCompletionViewTests(TestCase):
         family = Family.objects.get(name="Successful Family")
         self.assertRedirects(
             response,
-            reverse("starter_welcome", kwargs={"family_slug": family.slug}),
+            reverse("starter_welcome", kwargs={"family_slug": family.slug}) + "?signup=1",
         )
         self.assertEqual(User.objects.filter(email="admin2@example.com").count(), 1) # noqa
 
