@@ -31,6 +31,7 @@ from .invitation_forms import (
 )
 from .invitations import (
     AmbiguousEmailOwnershipError,
+    InvitationAuthorityRevokedError,
     InvalidInvitationTokenError,
     InvitationAuthorizationError,
     InvitationConflictError,
@@ -44,6 +45,7 @@ from .invitations import (
 )
 from .models import FamilyMembership
 from .registration import find_existing_user_for_email
+from .templatetags.i18n_json import t
 from .views import FamilyMembershipRequiredMixin
 
 logger = logging.getLogger(__name__)
@@ -89,7 +91,14 @@ class InviteMemberView(FamilyMembershipRequiredMixin, View):
             result = invite_member_by_email(
                 family=request.family, email=form.cleaned_data["email"],
                 invited_by=request.user,
+                can_add_catalogue=form.cleaned_data["can_add_catalogue"],
+                can_remove_catalogue=form.cleaned_data["can_remove_catalogue"],
+                can_add_shops=form.cleaned_data["can_add_shops"],
+                can_remove_shops=form.cleaned_data["can_remove_shops"],
+                make_family_admin=form.cleaned_data["make_family_admin"],
             )
+        except InvitationAuthorizationError as exc:
+            raise PermissionDenied from exc
         except InvitationConflictError as exc:
             form.add_error(None, str(exc))
             return render(request, "shopping_list/invite_member.html", {
@@ -128,7 +137,7 @@ class InviteMemberView(FamilyMembershipRequiredMixin, View):
                 "We couldn't send the invitation email just now. "
                 "Please try again.",
             )
-            return render(request, "shopping_list/invite_member.html", { # noqa
+            return render(request, "shopping_list/invite_member.html", {
                 "email_form": form, "no_email_form": no_email_form,
             })
 
@@ -148,9 +157,16 @@ class InviteMemberView(FamilyMembershipRequiredMixin, View):
         try:
             membership = invite_member_without_email(
                 family=request.family,
+                invited_by=request.user,
                 display_name=form.cleaned_data["display_name"],
                 initial_password=form.cleaned_data["initial_password"],
+                can_add_catalogue=form.cleaned_data["can_add_catalogue"],
+                can_remove_catalogue=form.cleaned_data["can_remove_catalogue"],
+                can_add_shops=form.cleaned_data["can_add_shops"],
+                can_remove_shops=form.cleaned_data["can_remove_shops"],
             )
+        except InvitationAuthorizationError as exc:
+            raise PermissionDenied from exc
         except InvitationConflictError as exc:
             form.add_error(None, str(exc))
             return render(request, "shopping_list/invite_member.html", {
@@ -263,6 +279,11 @@ class MemberInvitationCompletionView(View):
             return render(request, "invitations/accept_new_user.html", {
                 "form": form, "family_name": pending.family.name,
             })
+        except InvitationAuthorityRevokedError:
+            form.add_error(None, t("invite.authority_revoked"))
+            return render(request, "invitations/accept_new_user.html", {
+                "form": form, "family_name": pending.family.name,
+            })
         except InvitationConflictError as exc:
             form.add_error(None, str(exc))
             return render(request, "invitations/accept_new_user.html", {
@@ -296,6 +317,11 @@ class MemberInvitationCompletionView(View):
             return render(
                 request, "registration/invalid_token.html", status=400,
             )
+        except InvitationAuthorityRevokedError:
+            form.add_error(None, t("invite.authority_revoked"))
+            return render(request, "invitations/accept_existing_user.html", {
+                "form": form, "family_name": pending.family.name,
+            })
         except InvitationAuthorizationError:
             return self._wrong_account_response(request)
         except InvitationConflictError as exc:

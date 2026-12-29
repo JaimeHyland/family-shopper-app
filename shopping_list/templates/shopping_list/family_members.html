@@ -11,7 +11,7 @@
   </p>
 
   <p>
-    <a href="{% url 'invite_member' family_slug=request.family.slug %}" class="btn btn-sm btn-outline-primary icon-tooltip tooltip-start" title="{% t 'tooltip.invite_member' %}">Invite a member</a> {# noqa #}
+    <a href="{% url 'invite_member' family_slug=request.family.slug %}" class="btn btn-sm btn-outline-primary icon-tooltip tooltip-start" title="{% t 'tooltip.invite_member' %}">{% t 'invite.open' %}</a> {# noqa #}
   </p>
 
   {% for row in rows %}

@@ -37,7 +37,8 @@ class FamilyLoginViewTests(TestCase):
             "Login Family", "login_admin",
         )
         self.member = invite_member_without_email(
-            family=self.family, display_name="Jim",
+            family=self.family, invited_by=self.admin,
+            display_name="Jim",
             initial_password="temporary-pw-99",
         )
 
@@ -96,11 +97,12 @@ class FamilyLoginViewTests(TestCase):
         # CRITICAL: a display name that is valid in a DIFFERENT family,
         # even with its correct password for that OTHER account, must
         # never authenticate through THIS family's door.
-        other_family, _other_admin = _create_family_with_admin(
+        other_family, other_admin = _create_family_with_admin(
             "Other Login Family", "other_login_admin",
         )
         invite_member_without_email(
-            family=other_family, display_name="Jim",
+            family=other_family, invited_by=other_admin,
+            display_name="Jim",
             initial_password="other-familys-temp-pw-99",
         )
 
@@ -251,7 +253,8 @@ class LoggedInIdentityDisplayTests(TestCase):
             "Identity Family", "identity_admin",
         )
         self.member = invite_member_without_email(
-            family=self.family, display_name="Jim",
+            family=self.family, invited_by=self.admin,
+            display_name="Jim",
             initial_password="temporary-pw-99",
         )
         # The forced first-login password change is a separate concern

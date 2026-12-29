@@ -25,8 +25,17 @@ class SessionAPITests(TestCase):
         FamilyMembership.objects.create(
             family=cls.family, user=cls.email_user, display_name="Email Member",
         )
+        cls.inviter = User.objects.create_user(
+            username="mobile_family_admin",
+            password="mobile-session-test-99",
+        )
+        FamilyMembership.objects.create(
+            family=cls.family, user=cls.inviter,
+            role=FamilyMembership.Role.ADMIN, display_name="Family Admin",
+        )
         membership = invite_member_without_email(
-            family=cls.family, display_name="Mobile Member",
+            family=cls.family, invited_by=cls.inviter,
+            display_name="Mobile Member",
             initial_password="mobile-session-test-99",
         )
         cls.member = membership.user

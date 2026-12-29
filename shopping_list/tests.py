@@ -149,6 +149,12 @@ class ProductDetailLayoutTests(TwoFamilyTestCase):
         )
 
     def test_member_sees_product_without_edit_actions(self):
+        FamilyMembership.objects.filter(
+            family=self.family_a, user=self.member_a,
+        ).update(
+            can_add_catalogue=True, can_remove_catalogue=True,
+            can_add_shops=True, can_remove_shops=True,
+        )
         self.client.force_login(self.member_a)
         response = self.client.get(
             self.url_a("product_detail", slug=self.product_a.slug),
@@ -211,6 +217,12 @@ class CatalogueDetailLayoutTests(TwoFamilyTestCase):
                 )
 
     def test_member_sees_details_without_edit_or_delete_controls(self):
+        FamilyMembership.objects.filter(
+            family=self.family_a, user=self.member_a,
+        ).update(
+            can_add_catalogue=True, can_remove_catalogue=True,
+            can_add_shops=True, can_remove_shops=True,
+        )
         self.client.force_login(self.member_a)
         for kind, record, name_field, _ in self.cases:
             record.notes = f"Read-only {kind} notes"
@@ -4056,6 +4068,12 @@ class ShoppingListClosingPermissionTests(TwoFamilyTestCase):
         ))
 
     def test_ordinary_member_cannot_close_or_carry_items_forward(self):
+        FamilyMembership.objects.filter(
+            family=self.family_a, user=self.member_a,
+        ).update(
+            can_add_catalogue=True, can_remove_catalogue=True,
+            can_add_shops=True, can_remove_shops=True,
+        )
         self.list_item_a.in_basket = True
         self.list_item_a.put_in_basket_by = self.member_a
         self.list_item_a.time_put_in_basket = timezone.now()
@@ -4895,6 +4913,29 @@ class FamilyMembershipPermissionsTests(TwoFamilyTestCase):
         self.assertRedirects(allowed, self.url_a("shop_list"))
         other_shop.refresh_from_db()
         self.assertFalse(other_shop.current)
+
+    def test_catalogue_shop_grants_do_not_allow_renaming(self):
+        self._set_member_a_flags(
+            can_add_catalogue=True, can_remove_catalogue=True,
+            can_add_shops=True, can_remove_shops=True,
+        )
+        self.client.force_login(self.member_a)
+
+        product_response = self.client.post(
+            self.url_a("product_detail", slug=self.product_a.slug),
+            {"product_name": "Renamed Product"},
+        )
+        shop_response = self.client.post(
+            self.url_a("shop_detail", slug=self.shop_a.slug),
+            {"shop_name": "Renamed Shop"},
+        )
+
+        self.assertEqual(product_response.status_code, 403)
+        self.assertEqual(shop_response.status_code, 403)
+        self.product_a.refresh_from_db()
+        self.shop_a.refresh_from_db()
+        self.assertEqual(self.product_a.product_name, "Product A")
+        self.assertEqual(self.shop_a.shop_name, "Shop A")
 
     def test_admin_retains_full_access_with_all_six_flags_false(self):
         FamilyMembership.objects.filter(

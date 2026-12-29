@@ -1,0 +1,18 @@
+{% load i18n_json %}
+
+<div class="form-check">
+  {{ permission_form.can_add_catalogue }}
+  <label class="form-check-label" for="{{ permission_form.can_add_catalogue.id_for_label }}">{% t 'invite.add_products' %}</label> {# noqa #}
+</div>
+<div class="form-check">
+  {{ permission_form.can_remove_catalogue }}
+  <label class="form-check-label" for="{{ permission_form.can_remove_catalogue.id_for_label }}">{% t 'invite.remove_products' %}</label> {# noqa #}
+</div>
+<div class="form-check">
+  {{ permission_form.can_add_shops }}
+  <label class="form-check-label" for="{{ permission_form.can_add_shops.id_for_label }}">{% t 'invite.add_shops' %}</label> {# noqa #}
+</div>
+<div class="form-check">
+  {{ permission_form.can_remove_shops }}
+  <label class="form-check-label" for="{{ permission_form.can_remove_shops.id_for_label }}">{% t 'invite.remove_shops' %}</label> {# noqa #}
+</div>
