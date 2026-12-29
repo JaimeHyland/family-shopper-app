@@ -1,5 +1,10 @@
 {
   "invite.title": "Invitar a un miembro a",
+  "starter.invite_title": "Invitar a familiares",
+  "starter.invite_help": "Invita a familiares ahora o hazlo más tarde. Puedes continuar sin esperar a que acepten una invitación.",
+  "starter.invite_another": "Puedes invitar a otra persona o continuar a tu lista de la compra.",
+  "starter.do_later": "Hacerlo más tarde",
+  "starter.continue_to_list": "Continuar a la lista de la compra",
   "invite.open": "Invitar a un miembro",
   "invite.email_heading": "Invitar por correo electrónico",
   "invite.email_description": "Recibirá un enlace para configurar su propia cuenta y contraseña.",

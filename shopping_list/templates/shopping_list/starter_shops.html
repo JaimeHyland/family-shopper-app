@@ -14,6 +14,7 @@
   <p>{% t 'starter.navigation_help' %}</p>
   {% endif %}
   <form method="get" class="mb-3">
+    {% if signup_setup %}<input type="hidden" name="signup" value="1">{% endif %}
     <label for="collection">{% t 'starter.collection' %}</label>
     <select id="collection" name="collection" class="form-select">
       {% for id, collection in collections.items %}<option value="{{ id }}" {% if id == collection_id %}selected{% endif %}>{{ collection.title }}</option>{% endfor %}

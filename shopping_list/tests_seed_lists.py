@@ -630,15 +630,16 @@ class SeedSelectionViewTests(TwoFamilyTestCase):
                         "password2": "test-registration-pass-99",
                         "display_name": "New user",
                     })
-                    self.assertRedirects(
-                        response,
-                        reverse("starter_welcome", kwargs={
-                            "family_slug": FamilyMembership.objects.get(
-                                user__email=email,
-                            ).family.slug,
-                        }),
-                        fetch_redirect_response=False,
+                    family_slug = FamilyMembership.objects.get(
+                        user__email=email,
+                    ).family.slug
+                    destination = reverse(
+                        "shopping_list" if expected_mode == "solo" else "starter_welcome",
+                        kwargs={"family_slug": family_slug},
                     )
+                    if expected_mode == "family":
+                        destination += "?signup=1"
+                    self.assertRedirects(response, destination, fetch_redirect_response=False)
                     page = self.client.get(response["Location"])
                     self.assertEqual(page.status_code, 200)
                     loader.assert_not_called()

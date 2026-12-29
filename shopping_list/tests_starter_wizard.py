@@ -6,14 +6,160 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Category, Family, FamilyMembership, ListItem, Product, Shop
+from .models import (
+    Category, Family, FamilyMembership, ListItem, PendingFamilyMemberInvitation,
+    Product, Shop,
+)
+from .registration import request_family_admin_registration
 from .seed_lists import load_seed_lists
 from .shop_seed_data import load_shop_collections
 from .templatetags.i18n_json import t
 from .starter_views import draft_key
+
+
+class InitialSignupWizardTests(TestCase):
+    def setUp(self):
+        registration = request_family_admin_registration(
+            family_name="New shared family", email="founder.wizard@example.com",
+            display_name="Founder",
+        )
+        self.client.post(reverse("registration_complete", kwargs={
+            "token": registration.raw_token,
+        }), {
+            "password1": "A-green-teapot-934!",
+            "password2": "A-green-teapot-934!",
+            "display_name": "Founder",
+        })
+        self.family = Family.objects.get(name="New shared family")
+
+    def url(self, name, **kwargs):
+        return reverse(name, kwargs={"family_slug": self.family.slug, **kwargs})
+
+    def test_initial_completion_and_individual_skip_routes(self):
+        categories = self.url("starter_categories") + "?signup=1"
+        products = self.url("starter_products") + "?signup=1"
+        shops = self.url("starter_shops") + "?signup=1"
+        skip_shops = self.url("starter_skip", step="shops") + "?signup=1"
+        invite = self.url("starter_invite") + "?signup=1"
+        self.assertRedirects(self.client.post(categories, {"action": "next"}), products)
+        self.assertRedirects(self.client.post(products, {
+            "action": "skip_products", "confirm_choices": "1",
+        }), shops)
+        self.assertRedirects(self.client.post(products, {
+            "action": "finish", "confirm_choices": "1",
+        }), shops)
+        self.assertRedirects(self.client.post(shops, {
+            "action": "skip", "collection": "central-cork",
+        }), skip_shops)
+        self.assertRedirects(self.client.post(skip_shops, {"action": "confirm"}), invite)
+        self.assertRedirects(self.client.post(shops, {
+            "action": "next", "collection": "central-cork",
+        }), invite)
+
+        candidate = load_shop_collections()["central-cork"]["candidates"][0]
+        usual = self.url("starter_usual_shops") + "?signup=1"
+        self.assertRedirects(self.client.post(shops, {
+            "action": "next", "collection": "central-cork",
+            "shops": [candidate.key], "confirm_choices": "1",
+        }), usual)
+        self.assertRedirects(self.client.post(usual, {"action": "next"}), invite)
+        shop = Shop.objects.get(family=self.family)
+        category = Category.objects.create(family=self.family, category_name="Fruit")
+        self.assertRedirects(self.client.post(usual, {
+            "action": "next", "shop": shop.pk, "categories": [category.pk],
+            "confirm_choices": "1",
+        }), invite)
+        category.refresh_from_db()
+        self.assertEqual(category.usual_shop, shop)
+
+    def test_signup_controls_keep_context_and_are_localised(self):
+        welcome = self.client.get(self.url("starter_welcome") + "?signup=1")
+        self.assertContains(welcome, self.url("starter_categories") + "?signup=1")
+        self.assertContains(welcome, self.url("starter_finish_signup"))
+        skip = self.client.get(self.url("starter_skip", step="shops") + "?signup=1")
+        self.assertContains(skip, self.url("starter_shops") + "?signup=1")
+        for route in ("starter_shops", "starter_usual_shops"):
+            page = self.client.get(self.url(route) + "?signup=1")
+            self.assertContains(page, 'name="signup" value="1"')
+        usual = self.client.get(self.url("starter_usual_shops") + "?signup=1")
+        self.assertContains(usual, 'class="btn btn-secondary">Invite family members</button>')
+        standalone = self.client.get(self.url("starter_usual_shops"))
+        self.assertContains(standalone, 'class="btn btn-secondary">Go to shopping list</button>')
+        for language, title, later in (
+            ("en", "Invite family members", "Do this later"),
+            ("de", "Familienmitglieder einladen", "Später erledigen"),
+            ("es", "Invitar a familiares", "Hacerlo más tarde"),
+        ):
+            with self.subTest(language=language):
+                self.client.cookies["django_language"] = language
+                page = self.client.get(self.url("starter_invite"))
+                self.assertContains(page, title)
+                self.assertContains(page, later)
+                self.assertContains(page, self.url("starter_finish_signup"))
+        self.client.cookies["django_language"] = "en"
+        invalid = self.client.post(self.url("starter_invite"), {
+            "method": "email", "email": "not-an-email",
+        })
+        self.assertContains(invalid, "Do this later")
+        self.assertTrue(invalid.context["email_form"].errors)
+
+    def test_signup_context_does_not_change_standalone_flows(self):
+        self.assertRedirects(self.client.post(self.url("starter_shops"), {
+            "action": "next", "collection": "central-cork",
+        }), self.url("shopping_list"))
+        self.assertRedirects(self.client.post(self.url("invite_member"), {
+            "method": "email", "email": "standalone.wizard@example.com",
+        }), self.url("family_members"))
+
+    def test_wizard_invites_preserve_permissions_feedback_and_finish(self):
+        invite = self.url("starter_invite")
+        response = self.client.post(invite, {
+            "method": "email", "email": "member.wizard@example.com",
+            "can_add_catalogue": "on", "make_family_admin": "on",
+        }, follow=True)
+        self.assertRedirects(response, invite)
+        self.assertContains(response, "Invitation sent to member.wizard@example.com.")
+        self.assertContains(response, "You can invite another person")
+        self.assertContains(response, "Continue to Shopping List")
+        pending = PendingFamilyMemberInvitation.objects.get(email="member.wizard@example.com")
+        self.assertTrue(pending.can_add_catalogue)
+        self.assertTrue(pending.make_family_admin)
+        self.assertEqual(len(mail.outbox), 1)
+
+        response = self.client.post(invite, {
+            "method": "no_email", "display_name": "No email member",
+            "initial_password": "A-purple-teapot-934!",
+            "initial_password2": "A-purple-teapot-934!",
+            "can_add_shops": "on",
+        }, follow=True)
+        self.assertRedirects(response, invite)
+        self.assertContains(response, "Share this family")
+        self.assertContains(response, self.url("family_login"))
+        self.assertTrue(self.family.memberships.get(
+            display_name="No email member",
+        ).can_add_shops)
+        self.assertTrue(response.context["signup_invited"])
+        self.assertRedirects(self.client.post(self.url("starter_finish_signup")),
+                             self.url("shopping_list"))
+        self.assertRedirects(self.client.get(invite), self.url("shopping_list"))
+        self.assertTrue(PendingFamilyMemberInvitation.objects.filter(pk=pending.pk).exists())
+
+    def test_wizard_is_scoped_to_founder_and_can_be_skipped(self):
+        other = Family.objects.create(name="Another family", created_by=self.family.created_by)
+        FamilyMembership.objects.create(
+            family=other, user=self.family.created_by, display_name="Founder", role="admin",
+        )
+        other_invite = reverse("starter_invite", kwargs={"family_slug": other.slug})
+        other_list = reverse("shopping_list", kwargs={"family_slug": other.slug})
+        self.assertRedirects(self.client.get(other_invite), other_list)
+        self.assertRedirects(self.client.post(self.url("starter_finish_signup")),
+                             self.url("shopping_list"))
+        self.assertRedirects(self.client.get(self.url("starter_invite")),
+                             self.url("shopping_list"))
 
 
 class CatalogueDraftTests(TestCase):

@@ -58,6 +58,21 @@ production data. Repeat the category/product controls in EN, DE and ES.
     does not. Skip still has its confirmation. Already-added branches stay disabled.
     Usual shops: confirm navigation saves preferences; retired/foreign shops and
     foreign categories are refused. Existing list items keep historical shops.
+12. Register a new shared family with locally captured email. Complete the starter
+    steps and confirm **Invite family members** opens. Repeat with products skipped,
+    shops skipped, no shops selected, and usual shops finished. Selecting another
+    shop collection or showing usual-shop suggestions must retain the signup flow.
+13. Choose **Do this later** and confirm the family's Shopping List opens. In a
+    fresh shared signup, invite a disposable email address with selected permissions;
+    check the locally captured invitation and success message. Without waiting for
+    acceptance, create a member without email with selected permissions. Check the
+    success message and family sign-in details, then continue to the Shopping List.
+    Accept the email invitation separately and check its saved permissions. Repeat
+    the new step in EN, DE and ES.
+14. Register a solo account and confirm it goes straight to its Shopping List.
+    In another shared signup, select **Skip setup** on welcome and confirm it also
+    goes straight to the list. Reopen starter pickers later and invite from Family
+    members; both must retain their standalone navigation and success behaviour.
 
 Later chooser revisits (supplement versus overwrite) are not specified by this
 change. Do not treat either policy as an acceptance criterion here.

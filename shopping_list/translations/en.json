@@ -1,5 +1,10 @@
 {
   "invite.title": "Invite a member to",
+  "starter.invite_title": "Invite family members",
+  "starter.invite_help": "Invite family members now or do this later. You can continue without waiting for an invitation to be accepted.",
+  "starter.invite_another": "You can invite another person or continue to your Shopping List.",
+  "starter.do_later": "Do this later",
+  "starter.continue_to_list": "Continue to Shopping List",
   "invite.open": "Invite a member",
   "invite.email_heading": "Invite by email",
   "invite.email_description": "They'll get a link to set up their own account and password.",

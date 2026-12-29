@@ -4,7 +4,13 @@
 {% block content %}
 <div class="container py-3">
 
+  {% if signup_setup %}
+  <h1 class="h3">{% t 'starter.invite_title' %}</h1>
+  <p>{% t 'starter.invite_help' %}</p>
+  {% if signup_invited %}<p>{% t 'starter.invite_another' %}</p>{% endif %}
+  {% else %}
   <h1 class="h3">{% t 'invite.title' %} {{ request.family.name }}</h1>
+  {% endif %}
 
   <div class="card mb-3">
     <div class="card-body">
@@ -84,6 +90,15 @@
     </div>
   </div>
 
+  {% if signup_setup %}
+  <form method="post" action="{% url 'starter_finish_signup' family_slug=request.family.slug %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary">
+      {% if signup_invited %}{% t 'starter.continue_to_list' %}{% else %}{% t 'starter.do_later' %}{% endif %}
+    </button>
+  </form>
+  {% else %}
   <a href="{% url 'family_members' family_slug=request.family.slug %}">{% t 'invite.back' %}</a> {# noqa #}
+  {% endif %}
 </div>
 {% endblock %}

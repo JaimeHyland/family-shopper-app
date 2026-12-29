@@ -18,6 +18,10 @@ from .forms import usual_shop_choices
 from .models import Category, Product, Shop
 from .seed_lists import get_default_seed_id, load_seed_lists
 from .shop_seed_data import load_shop_collections
+from .signup_setup import (
+    SIGNUP_SETUP_KEY, in_signup_setup, is_signup_founder, setup_finish_destination,
+    setup_redirect,
+)
 from .starter_imports import (
     CategoryDestination, can_import_products, can_import_shops,
     import_products, import_shops, shop_candidate_groups,
@@ -77,7 +81,16 @@ class StarterWelcomeView(FamilyMembershipRequiredMixin, View):
         if not can_import_shops(request.user, request.family):
             raise PermissionDenied
         return render(request, "shopping_list/starter_welcome.html",
-                      catalogue_context(request, load_draft(request, "catalogue")))
+                      {**catalogue_context(request, load_draft(request, "catalogue")),
+                       "signup_setup": in_signup_setup(request)})
+
+
+@method_decorator(login_required, name="dispatch")
+class StarterFinishSignupView(FamilyMembershipRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        if is_signup_founder(request):
+            request.session.pop(SIGNUP_SETUP_KEY, None)
+        return redirect("shopping_list", family_slug=request.family.slug)
 
 
 @method_decorator(login_required, name="dispatch")
@@ -90,13 +103,14 @@ class StarterSkipView(FamilyMembershipRequiredMixin, View):
         if not permitted:
             raise PermissionDenied
         if step == "products":
-            return redirect("starter_products", family_slug=request.family.slug)
+            return setup_redirect(request, "starter_products")
         if request.method == "POST":
             if request.POST.get("action") != "confirm":
                 return HttpResponseBadRequest("Unknown skip action.")
-            destination = "starter_shops" if step == "products" else "shopping_list"
-            return redirect(destination, family_slug=request.family.slug)
-        return render(request, "shopping_list/starter_skip.html", {"step": step})
+            return setup_redirect(request, setup_finish_destination(request))
+        return render(request, "shopping_list/starter_skip.html", {
+            "step": step, "signup_setup": in_signup_setup(request),
+        })
 
     def get(self, request, step, *args, **kwargs):
         return self.show(request, step)
@@ -196,7 +210,7 @@ class StarterCategoriesView(FamilyMembershipRequiredMixin, View):
                     destination = ("starter_categories" if self.products_page else
                                    "starter_welcome" if action == "back" else
                                    "starter_categories" if action == "dataset" else "starter_products")
-                    return redirect(destination, family_slug=request.family.slug)
+                    return setup_redirect(request, destination)
                 if request.POST.get("confirm_choices") != "1":
                     raise ValidationError(t("starter.confirm_choices_required"), code="confirmation_required")
                 assignments = {
@@ -227,7 +241,7 @@ class StarterCategoriesView(FamilyMembershipRequiredMixin, View):
             else:
                 request.session[review_key(request.family)] = [product.pk for product in result.created]
                 request.session.pop(draft_key(request.family, "catalogue"), None)
-                return redirect("starter_shops", family_slug=request.family.slug)
+                return setup_redirect(request, "starter_shops")
         destinations = catalogue_destinations(draft, categories)
         groups = [{"key": key, "name": destination.key, "products": []}
                   for key, destination in destinations.items()]
@@ -308,9 +322,10 @@ class StarterShopsView(FamilyMembershipRequiredMixin, View):
             if wizard and (action == "skip" or (action in ("back", "next") and not has_choices)):
                 save_draft(request, "shops")
                 if action == "skip":
-                    return redirect("starter_skip", family_slug=request.family.slug, step="shops")
-                destination = "starter_products" if action == "back" else "shopping_list"
-                return redirect(destination, family_slug=request.family.slug)
+                    return setup_redirect(request, "starter_skip", step="shops")
+                destination = ("starter_products" if action == "back"
+                               else setup_finish_destination(request))
+                return setup_redirect(request, destination)
             if action != "import" and not (wizard and action in ("back", "next")):
                 return HttpResponseBadRequest("Unknown setup action.")
             if wizard and action in ("back", "next") and request.POST.get("confirm_choices") != "1":
@@ -326,11 +341,11 @@ class StarterShopsView(FamilyMembershipRequiredMixin, View):
                     request.session.pop(draft_key(request.family, "shops"), None)
                 destination = ("starter_products" if wizard and action == "back" else
                                "starter_usual_shops" if wizard else "shop_list")
-                return redirect(destination, family_slug=request.family.slug)
+                return setup_redirect(request, destination)
         return render(request, "shopping_list/starter_shops.html", {
             "collections": collections, "collection_id": collection_id,
             "groups": groups, "error": error, "wizard": wizard,
-            "selected": data.getlist("shops"),
+            "selected": data.getlist("shops"), "signup_setup": in_signup_setup(request),
         }, status=400 if error else 200)
 
 
@@ -377,15 +392,15 @@ class StarterUsualShopsView(FamilyMembershipRequiredMixin, View):
             if action not in ("apply", "back", "next"):
                 return HttpResponseBadRequest("Unknown setup action.")
             destinations = {"apply": "starter_usual_shops", "back": "starter_shops",
-                            "next": "shopping_list"}
+                            "next": setup_finish_destination(request)}
             if action in ("back", "next") and not request.POST.getlist("categories"):
-                return redirect(destinations[action], family_slug=request.family.slug)
+                return setup_redirect(request, destinations[action])
             valid = form.is_valid()
             if action in ("back", "next") and request.POST.get("confirm_choices") != "1":
                 form.add_error(None, t("starter.confirm_choices_required"))
             elif valid:
                 form.cleaned_data["categories"].update(usual_shop=form.cleaned_data["shop"])
-                return redirect(destinations[action], family_slug=request.family.slug)
+                return setup_redirect(request, destinations[action])
         suggested_ids = []
         if selected_shop and selected_shop.starter_branch_key:
             candidates = (
@@ -409,6 +424,7 @@ class StarterUsualShopsView(FamilyMembershipRequiredMixin, View):
         suggestion_form.fields["shop"].widget.attrs["id"] = "suggestion-shop"
         return render(request, "shopping_list/starter_usual_shops.html", {
             "form": form,
+            "signup_setup": in_signup_setup(request),
             "suggested_ids": suggested_ids,
             "suggestion_form": suggestion_form,
             "categories": Category.objects.filter(

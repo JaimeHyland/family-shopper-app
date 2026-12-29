@@ -1,5 +1,10 @@
 {
   "invite.title": "Mitglied einladen in",
+  "starter.invite_title": "Familienmitglieder einladen",
+  "starter.invite_help": "Lade Familienmitglieder jetzt oder später ein. Du kannst fortfahren, ohne auf die Annahme einer Einladung zu warten.",
+  "starter.invite_another": "Du kannst eine weitere Person einladen oder zu deiner Einkaufsliste weitergehen.",
+  "starter.do_later": "Später erledigen",
+  "starter.continue_to_list": "Weiter zur Einkaufsliste",
   "invite.open": "Mitglied einladen",
   "invite.email_heading": "Per E-Mail einladen",
   "invite.email_description": "Die Person erhält einen Link, um ein eigenes Konto und Passwort einzurichten.",
